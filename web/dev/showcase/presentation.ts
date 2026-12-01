@@ -1,22 +1,5 @@
-const HEADLINES: Record<string, string> = {
-	"api-tokens": "Scope tokens.",
-	approve: "Approve in your browser.",
-	"auto-rebill": "Keep your team funded.",
-	"create-team": "Create your team.",
-	defaults: "Make it yours.",
-	end: "Release when you're done.",
-	funds: "Add credits.",
-	history: "Every run, in one place.",
-	image: "Pick your compute.",
-	launch: "Hold to launch.",
-	members: "Member permissions.",
-	ready: "Ready to work.",
-	"sign-in": "Sign in.",
-	theme: "Light or dark.",
-};
-
-export function captionHeading(id: string) {
-	return HEADLINES[id];
+export function isBrandCaption(id: string) {
+	return id === "welcome" || id === "finish";
 }
 
 // Keep captions clear of the widest view each scene visits.
@@ -47,23 +30,9 @@ export function captionMotion(time: number, start: number, end: number) {
 	return { offset: 12 * (1 - progress) ** 2, opacity: progress };
 }
 
-export function captionColors(time: number, lightAt: number) {
-	const light = Math.max(
-		0,
-		Math.min(1, (time - lightAt) / THEME_BLEND_SECONDS)
-	);
-	const mix = (from: number[], to: number[], progress: number) =>
-		`rgb(${from.map((value, index) => Math.round(value + (to[index] - value) * progress)).join(" ")})`;
-	// White-to-black interpolation disappears against a crossfading background.
-	// Switch contrast at the midpoint, brightening/darkening the supporting line.
-	if (light < 0.5) {
-		return {
-			body: mix([185, 184, 176], [244, 242, 236], light * 2),
-			title: "rgb(244 242 236)",
-		};
-	}
-	return {
-		body: mix([25, 25, 22], [79, 79, 73], (light - 0.5) * 2),
-		title: "rgb(25 25 22)",
-	};
+export function captionColor(time: number, lightAt: number) {
+	// Switch at the midpoint instead of fading text into the background.
+	return time < lightAt + THEME_BLEND_SECONDS / 2
+		? "rgb(244 242 236)"
+		: "rgb(25 25 22)";
 }

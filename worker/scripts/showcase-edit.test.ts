@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { editTiming, walkthroughFrames } from "./showcase-edit";
+import {
+	BROWSER_REVEAL_SECONDS,
+	editTiming,
+	INTRO_SECONDS,
+	walkthroughFrames,
+} from "./showcase-edit";
 
 describe("showcase edit timing", () => {
 	it("adds the credits pause after the actual navigation click", () => {
@@ -17,8 +22,8 @@ describe("showcase edit timing", () => {
 			startedAt: 1000,
 		});
 		expect(edit.holdAt).toBeGreaterThan(15.42);
-		expect(edit.frameTime(15.42)).toBeCloseTo(15.42 + 5.76);
-		expect(edit.frameTime(15.8)).toBeCloseTo(15.8 + 5.76 + 1.92);
+		expect(edit.frameTime(15.42)).toBeCloseTo(15.42 + INTRO_SECONDS);
+		expect(edit.frameTime(15.8)).toBeCloseTo(15.8 + INTRO_SECONDS + 1.92);
 	});
 	it("excludes pre-playback setup frames from the intro and playback", () => {
 		const frames = walkthroughFrames(
@@ -48,16 +53,17 @@ describe("showcase edit timing", () => {
 			],
 			startedAt: 1000,
 		});
-		expect(edit.cues[0]).toMatchObject({
-			id: "welcome",
-			text: "Hello and welcome to Hot Aisle Console.",
-		});
-		expect(edit.cues[0].start).toBeCloseTo(1.44);
-		expect(edit.cues[1].start).toBeCloseTo(23.1);
-		expect(edit.cues[1].end).toBeCloseTo(28.86);
-		expect(edit.frameTime(21.18)).toBeCloseTo(edit.cues[2].start);
-		expect(edit.cues[3].start).toBeCloseTo(62.94);
-		expect(edit.cues[3].end).toBeCloseTo(69.6);
+		const [welcome, tour, credits, image, finish] = edit.cues;
+		expect(welcome.start).toBeCloseTo(1.44);
+		expect(welcome.end).toBe(tour.start);
+		expect(tour.text).toBe("Let's take a tour of the console.");
+		expect(tour.end).toBeLessThan(BROWSER_REVEAL_SECONDS);
+		expect(BROWSER_REVEAL_SECONDS).toBeLessThan(edit.frameTime(0));
+		expect(credits.start).toBeCloseTo(25.5);
+		expect(credits.end).toBeCloseTo(31.26);
+		expect(edit.frameTime(21.18)).toBeCloseTo(image.start);
+		expect(finish.start).toBeCloseTo(65.34);
+		expect(finish.end).toBeCloseTo(70.08);
 	});
 	it("rejects missing scene anchors instead of producing a mistimed edit", () => {
 		expect(() => editTiming({ cues: [], startedAt: 1000 })).toThrow(
@@ -74,10 +80,12 @@ describe("showcase edit timing", () => {
 		};
 		const scale = 125 / 118;
 		const edit = editTiming(source, scale);
-		expect(edit.cues[0].start).toBeCloseTo(1.44 * scale);
-		expect(edit.cues[1].start).toBeCloseTo(23.1 * scale);
-		expect(edit.frameTime(55.26)).toBeCloseTo(edit.cues[2].start);
-		expect(edit.cues[2].end).toBeCloseTo(69.6 * scale);
+		const [welcome, tour, credits, finish] = edit.cues;
+		expect(welcome.start).toBeCloseTo(1.44 * scale);
+		expect(tour.end).toBeLessThan(BROWSER_REVEAL_SECONDS * scale);
+		expect(credits.start).toBeCloseTo(25.5 * scale);
+		expect(edit.frameTime(55.26)).toBeCloseTo(finish.start);
+		expect(finish.end).toBeCloseTo(70.08 * scale);
 		for (const invalid of [0, -1, Number.NaN, Number.POSITIVE_INFINITY, 10]) {
 			expect(() => editTiming(source, invalid)).toThrow("tempo scale");
 		}

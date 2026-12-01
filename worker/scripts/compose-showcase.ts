@@ -6,25 +6,34 @@ import type { Clip } from "../../web/dev/showcase/narration";
 import { narrationClip } from "../../web/dev/showcase/narration";
 import { THEME_BLEND_SECONDS } from "../../web/dev/showcase/presentation";
 import { subtitles } from "../../web/dev/showcase/runner";
-import {
-	SHOWCASE_GRID,
-	STORYBOARD,
-	WELCOME,
-} from "../../web/dev/showcase/storyboard";
+import { SHOWCASE_GRID, STORYBOARD } from "../../web/dev/showcase/storyboard";
 import { showcaseArtwork } from "./showcase-artwork";
 import { captionTrack, spokenCaptions } from "./showcase-captions";
 import type { Frame, Timing } from "./showcase-edit";
-import { editTiming, INTRO_SECONDS, walkthroughFrames } from "./showcase-edit";
+import {
+	editTiming,
+	INTRO_CUES,
+	INTRO_SECONDS,
+	walkthroughFrames,
+} from "./showcase-edit";
 import { blendTheme } from "./showcase-theme";
 
 const FRAME_FILE = /^frame-\d+\.jpg$/u;
 const AUDIO_DATA = /^data:audio\/mpeg;base64,/u;
 
-const [, , manifestPath, timingPath, outputPath, musicPath, musicBPM] =
-	process.argv;
+const [
+	,
+	,
+	manifestPath,
+	timingPath,
+	outputPath,
+	musicPath,
+	musicBPM,
+	musicEnd,
+] = process.argv;
 if (!(manifestPath && timingPath && outputPath)) {
 	throw new Error(
-		"Usage: bun run showcase:compose <frames.json> <timing.json> <output.mp4> [music-file] [music-bpm]"
+		"Usage: bun run showcase:compose <frames.json> <timing.json> <output.mp4> [music-file] [music-bpm] [music-end-seconds]"
 	);
 }
 const frames = JSON.parse(readFileSync(manifestPath, "utf8")) as Frame[];
@@ -37,6 +46,10 @@ if (!(Number.isFinite(timing.startedAt) && duration && frames.length)) {
 	throw new Error(
 		"The recording needs timestamped frames and a completed walkthrough timeline."
 	);
+}
+const musicDuration = musicEnd === undefined ? duration : Number(musicEnd);
+if (!(Number.isFinite(musicDuration) && musicDuration > 0)) {
+	throw new Error("The music end must be a positive time in seconds.");
 }
 const start = timing.startedAt / 1000;
 const directory = dirname(resolve(manifestPath));
@@ -54,11 +67,10 @@ try {
 	const narrationPath = resolve("web/dev/showcase/narration.generated.ts");
 	const { default: clips } = await import(narrationPath);
 	const audioInputs = timing.cues.map((cue) => {
-		const scene =
-			cue.id === WELCOME.id
-				? WELCOME
-				: STORYBOARD.find((item) => item.id === cue.id);
-		if (!scene || cue.text !== scene.narration) {
+		const intro = INTRO_CUES.find((item) => item.id === cue.id);
+		const narration =
+			intro?.text ?? STORYBOARD.find((item) => item.id === cue.id)?.narration;
+		if (cue.text !== narration) {
 			throw new Error(`The ${cue.id} timing needs the current narration text.`);
 		}
 		const clip = narrationClip(clips as Record<string, Clip>, cue.id, cue.text);
@@ -180,9 +192,11 @@ try {
 	let audioOutput = "[narration]";
 	if (musicPath) {
 		const musicIndex = audioInputs.length + 1;
+		const end = Math.min(duration, musicDuration);
+		const fade = Math.min(3, end);
 		filters.push(
 			"[narration]aformat=sample_rates=48000:channel_layouts=stereo,asplit[voice][sidechain]",
-			`[${musicIndex}:a]atrim=duration=${duration},asetpts=PTS-STARTPTS,loudnorm=I=-20:TP=-2:LRA=9,volume=0.55,afade=t=in:d=1,afade=t=out:st=${Math.max(0, duration - 3)}:d=3[music]`,
+			`[${musicIndex}:a]atrim=duration=${end},asetpts=PTS-STARTPTS,loudnorm=I=-20:TP=-2:LRA=9,volume=0.55,afade=t=in:d=1,afade=t=out:st=${end - fade}:d=${fade}[music]`,
 			// Keep half the original music so narration can duck it by at most 6 dB.
 			"[music][sidechain]sidechaincompress=threshold=0.025:ratio=8:attack=15:release=300:mix=0.5[ducked]",
 			"[voice][ducked]amix=inputs=2:normalize=0,alimiter=limit=0.95[mix]"

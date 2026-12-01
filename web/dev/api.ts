@@ -139,11 +139,13 @@ export class PreviewAPI {
 			});
 		}
 		if (scenario === "history") {
-			this.seedHistory();
+			this.seedHistory(200);
+		} else if (scenario === "sign-in") {
+			this.seedHistory(2);
 		}
 	}
-	private seedHistory() {
-		for (let index = 200; index > 0; index -= 1) {
+	private seedHistory(runs: number) {
+		for (let index = runs; index > 0; index -= 1) {
 			const count = [1, 2, 4][index % 3];
 			addEnded(this.records, {
 				cents: count * 598,

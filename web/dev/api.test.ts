@@ -525,6 +525,14 @@ describe("development preview machine lifecycle", () => {
 			).status
 		).toBe(501);
 	});
+	it("gives the walkthrough prior runs without adding active machines", () => {
+		const records = new PreviewAPI("sign-in").initialRecords();
+		expect(records.history.map((run) => run.name)).toEqual([
+			"previous-001",
+			"previous-002",
+		]);
+		expect(records.machines).toEqual({});
+	});
 	it("refuses checkout and unknown endpoints instead of forwarding them", async () => {
 		const api = new PreviewAPI("empty");
 		expect(

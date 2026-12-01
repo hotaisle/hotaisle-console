@@ -14,7 +14,7 @@ releases the machine, and reviews its history. Only then does it return to teams
 grant a simulated teammate SSH access in Members, and create an API token limited
 to that team's SSH permission, before changing appearance and the default image.
 The browser walkthrough is about 82 seconds. The finished composition is about
-97 seconds at 118 BPM, including the logo card, URL typing, extra hold on
+99 seconds at 118 BPM, including the logo card, URL typing, extra hold on
 Add credits, and the closing card with a reading pause.
 Cloud-init startup is compressed to three seconds in this isolated showcase fixture.
 No real email, payment, credential, or machine operation is used. Unknown requests
@@ -67,9 +67,9 @@ tab has focus. Monitor and window capture are rejected and stopped. Capture has
 no microphone or system audio; generated narration routes directly into the video
 without playing through desktop speakers. The recording includes scene captions,
 a white arrow pointer with click feedback, optional camera movement, and a visible
-simulated-data label. Captions sit over the scene with a short heading and the
-exact spoken text below it; the app fills the video instead of reserving a subtitle
-bar. Camera movement stays off by default.
+simulated-data label. Each narrated app scene shows one large caption with the
+exact spoken text instead of a separate headline and subtitle. Camera movement
+stays off by default.
 
 After completion, save the WebM video, SRT captions, and JSON timing. Stop cancels
 pending actions and releases capture/audio resources. A missing or disabled control
@@ -107,27 +107,27 @@ live captions and then overlay another copy. Remove that temporary capture style
 and restore any motion emulation together with the original window settings.
 
 This composition uses frame timestamps to preserve pacing and adds the generated
-voice clips at each scene's actual start. It renders gently fading scene headings
-and the exact spoken text, with caption colors following the recorded theme click.
-Opening and closing artwork display the spoken subtitles below their branding.
-Both composition and
-browser playback reject stale voice clips after their text changes; regenerate
-them instead of exporting mismatched subtitles. Capture only this preview tab, and keep
-Chrome in the background. Never use real account pages in the recording.
+voice clips at each scene's actual start. It renders a single caption with the
+exact spoken text and follows the recorded theme click for contrast. The intro
+uses large captions over the browser artwork; the final line sits below the
+closing logo. Both composition and browser playback reject stale voice clips
+after their text changes; regenerate them instead of exporting mismatched
+subtitles. Capture only this preview tab and keep Chrome in the background.
+Never use real account pages in the recording.
 
 Composition opens on the fully visible logo and website card for about one second.
 It is the very first encoded frame, so a player using frame one as its poster
-shows the brand rather than a blank browser. The card then fades into a
-4.8-second browser-title animation typing
-`console.hotaisle.app`, then reveals the recorded sign-in screen. The greeting starts as URL typing begins,
-using the same voice and exact text as its caption. This artwork
-does not navigate a browser or record address-bar history. The page stays at its
-final size and position as the toolbar reveals it, without stretching text. The Add credits page
+shows the brand rather than a blank browser. The card fades into a browser
+animation with an arrow pointing to `console.hotaisle.app` as it’s typed.
+The greeting and invitation to tour the Console both finish before the
+recorded sign-in screen appears. This artwork does not navigate a browser
+or record address-bar history. The page stays at its final size and position
+as the toolbar reveals it. The Add credits page
 holds for another 1.92 seconds; later footage, narration, and captions shift
 together while the music continues. The closing card fades in with the final
-spoken line and holds for another 1.92 seconds. These additions preserve the
-125 BPM source beat grid. Composition can scale the complete edit to another tempo,
-including the artwork, credits pause, footage, speech, and captions.
+spoken line and stays on screen briefly after it ends. Composition can scale
+the complete edit from the 125 BPM source grid to another tempo, including
+the artwork, credits pause, footage, speech, and captions.
 `worker/scripts/showcase-edit.ts` controls their timing.
 
 The distributed video uses fixed app framing with the studio camera off. The
@@ -162,8 +162,8 @@ capture timing as composition input, so the added pauses are applied only once.
 The current music excerpt is tracked at
 [`tools/showcase/assets/flavour-trip-brunch-excerpt.m4a`](../tools/showcase/assets/flavour-trip-brunch-excerpt.m4a).
 It contains two minutes starting at 33.04 seconds of the supplied recording, at
-118 BPM. The current walkthrough uses about 97 seconds, leaving roughly 23 seconds
-for future extensions. See the [source credit and edit details](../tools/showcase/assets/README.md).
+118 BPM. The current walkthrough fades out before the vocals near the end of
+the edit. See the [source credit and edit details](../tools/showcase/assets/README.md).
 
 Analyze the excerpt before building the preview:
 
@@ -185,17 +185,18 @@ past its slot, playback reports the overrun instead of exporting a successful ta
 Pass the same tracked audio excerpt to composition:
 
 ```sh
-bun run showcase:compose frames.json timing.json showcase.mp4 tools/showcase/assets/flavour-trip-brunch-excerpt.m4a 118
+bun run showcase:compose frames.json timing.json showcase.mp4 tools/showcase/assets/flavour-trip-brunch-excerpt.m4a 118 96
 ```
 
 The music fades in and out and is automatically lowered under narration by no more than 6 dB.
 The full recording and generated voice caches remain untracked; the retained
 music excerpt stays outside production assets. The source recording's spoken
 introduction ends near 31.5 seconds; the tracked excerpt already begins at 33.04
-seconds, so do not trim it again. The optional final BPM
-argument retimes the existing capture without changing the music's playback speed
-or the voice's pitch. Omit it to retain the original edit speed. No publishing or
-distribution is performed by these scripts.
+seconds, so do not trim the start again. The optional BPM argument retimes the
+capture without changing the music's playback speed or the voice's pitch. The
+optional final argument ends the music at that many seconds into the edit without
+cutting narration or video. This take ends the music at 96 seconds, before the
+vocals. No publishing or distribution is performed by these scripts.
 
 ## Edit the story
 

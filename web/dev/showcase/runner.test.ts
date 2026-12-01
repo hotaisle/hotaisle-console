@@ -265,7 +265,7 @@ describe("showcase playback", () => {
 		const rebill = STORYBOARD.find((scene) => scene.id === "auto-rebill");
 		expect(rebill?.actions?.at(-2)).toMatchObject({
 			kind: "click",
-			selector: ".autopay-toggle",
+			selector: '.autopay-toggle input[role="switch"]',
 		});
 		expect(rebill?.actions?.at(-1)).toMatchObject({
 			kind: "click",

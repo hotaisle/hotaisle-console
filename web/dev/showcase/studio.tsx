@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { historyVault } from "../../src/lib/history-vault";
 import type { Prefs } from "../../src/lib/prefs";
 import { applyStatusMotion, applyTheme, setPrefs } from "../../src/lib/prefs";
 import type { PreviewAPI } from "../api";
 import { createCamera } from "./camera";
 import { music } from "./music";
-import { captionHeading, captionLayout } from "./presentation";
+import { captionLayout, isBrandCaption } from "./presentation";
 import { capture, download } from "./recording";
 import type { Cue } from "./runner";
 import { find, pause, play, subtitles } from "./runner";
@@ -35,12 +36,12 @@ function Captions({
 	sceneId: string;
 	stop: () => void;
 }) {
-	const heading = captionHeading(sceneId);
 	const layout = captionLayout(sceneId);
 	return (
 		<footer className="showcase-captions">
-			{caption && heading ? (
-				<div
+			{caption && !isBrandCaption(sceneId) ? (
+				<p
+					aria-live="polite"
 					className="showcase-copy"
 					key={sceneId}
 					style={{
@@ -49,9 +50,8 @@ function Captions({
 						width: `${layout.width * 100}%`,
 					}}
 				>
-					<strong>{heading}</strong>
-					<p aria-live="polite">{caption}</p>
-				</div>
+					{caption}
+				</p>
 			) : null}
 			<button className="showcase-stop" onClick={stop} type="button">
 				Stop
@@ -139,6 +139,10 @@ export function Studio({
 					point: camera.point,
 					press: camera.press,
 					async scene(scene, index) {
+						if (scene.id === "funds") {
+							// Signing in clears history; restore the simulated team's prior runs.
+							historyVault.lock(api.initialRecords());
+						}
 						setCaption(scene.narration);
 						setChapter(index + 1);
 						if (!motion) {
@@ -188,7 +192,7 @@ export function Studio({
 				controller.current = null;
 			}
 		},
-		[approve, stop, motion, initialPrefs]
+		[api, approve, stop, motion, initialPrefs]
 	);
 	const rehearse = useCallback(() => {
 		run(false).catch(() => setError("Could not start playback."));

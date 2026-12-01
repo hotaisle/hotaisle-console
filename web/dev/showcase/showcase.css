@@ -108,21 +108,12 @@
 }
 .showcase-copy {
 	position: absolute;
+	margin: 0;
+	font:
+		600 2cqw / 1.2 Arial,
+		sans-serif;
 	color: var(--ink);
 	text-align: left;
-}
-.showcase-copy strong {
-	display: block;
-	font-size: 2.7083cqw;
-	font-weight: 650;
-	line-height: 1.1;
-	letter-spacing: -0.04em;
-}
-.showcase-copy p {
-	margin: 1.0417cqw 0 0;
-	font-size: 1.25cqw;
-	line-height: 1.5;
-	color: var(--ink-2);
 }
 @keyframes showcase-caption-in {
 	from {

@@ -7,9 +7,9 @@
 - **Encoding:** stereo AAC, 48 kHz, 192 kb/s target bitrate; about 3 MB.
 
 The file already starts at the edit's music cue. Pass it directly to
-`bun run showcase:compose` without trimming another 33.04 seconds. It covers the
-current approximately 97-second walkthrough plus roughly 23 seconds for extensions.
-The opening audio matches the previously used local excerpt sample for sample.
+`bun run showcase:compose` without trimming another 33.04 seconds. End the music
+at 96 seconds for the current walkthrough, before the vocals. The opening audio
+matches the previously used local excerpt sample for sample.
 
 This third-party recording retains its original rights; the repository's MIT
 license does not relicense the music. The full recording is not included.

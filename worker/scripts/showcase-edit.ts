@@ -1,12 +1,23 @@
 import type { Cue } from "../../web/dev/showcase/runner";
-import { WELCOME } from "../../web/dev/showcase/storyboard";
 
 export const BRAND_HOLD_SECONDS = 0.96;
-export const BROWSER_INTRO_SECONDS = 4.8;
-export const INTRO_SECONDS = BRAND_HOLD_SECONDS + BROWSER_INTRO_SECONDS;
-export const WELCOME_START_SECONDS = BRAND_HOLD_SECONDS + 0.48;
+export const BROWSER_REVEAL_SECONDS = 7.32;
+export const INTRO_SECONDS = 8.16;
+export const INTRO_CUES: Cue[] = [
+	{
+		end: 4.8,
+		id: "welcome",
+		start: 1.44,
+		text: "Hello and welcome to Hot Aisle Console.",
+	},
+	{
+		end: 7.2,
+		id: "tour",
+		start: 4.8,
+		text: "Let's take a tour of the console.",
+	},
+];
 export const CREDITS_HOLD_SECONDS = 1.92;
-export const CLOSING_HOLD_SECONDS = 1.92;
 export const CONSOLE_URL = "https://console.hotaisle.app";
 
 export interface Frame {
@@ -54,19 +65,16 @@ export function editTiming(source: Timing, tempoScale = 1) {
 		tempoScale;
 	const cues = source.cues.map((cue) => ({
 		...cue,
-		end:
-			frameTime(cue.end) +
-			(cue.id === "finish" ? CLOSING_HOLD_SECONDS * tempoScale : 0),
+		end: frameTime(cue.end),
 		start: frameTime(cue.start),
 	}));
 	return {
 		cues: [
-			{
-				end: INTRO_SECONDS * tempoScale,
-				id: WELCOME.id,
-				start: WELCOME_START_SECONDS * tempoScale,
-				text: WELCOME.narration,
-			},
+			...INTRO_CUES.map((cue) => ({
+				...cue,
+				end: cue.end * tempoScale,
+				start: cue.start * tempoScale,
+			})),
 			...cues,
 		],
 		frameTime,
