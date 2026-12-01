@@ -23,21 +23,17 @@ const STATES = {
 };
 
 const REBILL_FEEDBACK = {
+	"cancel-setup": "Autopay setup canceled.",
 	disable:
 		"Autopay turned off. Any payment already processing can still complete.",
-	setup: "Autopay is enabled.",
 	update: "Autopay settings saved.",
 };
 
-export function canConfigureInCheckout(
-	data: AutoRebillStatus | undefined,
-	showCheckout: boolean
-) {
+export function canConfigureInCheckout(data: AutoRebillStatus | undefined) {
 	return Boolean(
 		data &&
 			!data.enabled &&
 			!data.setup_pending &&
-			!showCheckout &&
 			data.state === "disabled" &&
 			data.can_configure
 	);
@@ -63,7 +59,6 @@ export function AutoRebillCard({
 	autopayEnabled,
 	controls,
 	onCloseEditor,
-	onDone,
 	onToggleAutopay,
 	team,
 	usage,
@@ -71,12 +66,11 @@ export function AutoRebillCard({
 	autopayEnabled: boolean;
 	controls: AutoRebillControls;
 	onCloseEditor?: () => void;
-	onDone: () => void;
 	onToggleAutopay: (enabled: boolean) => void;
 	team: string;
 	usage?: TeamUsage;
 }) {
-	const { status, change, setupConfirmed } = controls;
+	const { status, change } = controls;
 	const { data } = status;
 	const editing = onCloseEditor !== undefined;
 
@@ -102,10 +96,7 @@ export function AutoRebillCard({
 			</section>
 		);
 	}
-	const showCheckout =
-		!editing && change.data?.kind === "setup" && !setupConfirmed;
-	const pending = data.setup_pending || showCheckout;
-	const showPrompt = !editing && canConfigureInCheckout(data, showCheckout);
+	const showPrompt = !editing && canConfigureInCheckout(data);
 
 	return (
 		<section aria-label="Autopay" className="auto-rebill">
@@ -114,7 +105,6 @@ export function AutoRebillCard({
 				data={data}
 				editing={editing}
 				onToggleSetup={onToggleAutopay}
-				pending={pending}
 				setupSelected={autopayEnabled}
 				showPrompt={showPrompt}
 			/>
@@ -135,14 +125,11 @@ export function AutoRebillCard({
 						usage={usage}
 					/>
 				) : (
-					<AutoRebillBody
-						controls={controls}
-						data={data}
-						onDone={onDone}
-						showCheckout={showCheckout}
-						team={team}
-						usage={usage}
-					/>
+					<>
+						<RebillSummary data={data} usage={usage} />
+						<RebillButtons controls={controls} data={data} team={team} />
+						<RebillPermissions data={data} />
+					</>
 				)}
 			</div>
 			<AutoRebillFeedback controls={controls} editing={editing} />
@@ -189,64 +176,15 @@ function RebillEditor({
 	);
 }
 
-function AutoRebillBody({
-	controls,
-	data,
-	onDone,
-	showCheckout,
-	team,
-	usage,
-}: {
-	controls: AutoRebillControls;
-	data: AutoRebillStatus;
-	onDone: () => void;
-	showCheckout: boolean;
-	team: string;
-	usage?: TeamUsage;
-}) {
-	const checkout = controls.change.data;
-	if (showCheckout && checkout?.kind === "setup") {
-		return (
-			<>
-				<RebillSummary
-					data={data}
-					pending
-					submittedSettings={checkout.settings}
-					usage={usage}
-				/>
-				<SetupCheckoutHandoff
-					canDisable={data.can_disable}
-					checkoutUrl={checkout.url}
-					controls={controls}
-					onDone={onDone}
-				/>
-			</>
-		);
-	}
-	return (
-		<>
-			<RebillSummary data={data} usage={usage} />
-			<RebillButtons controls={controls} data={data} team={team} />
-		</>
-	);
-}
-
 function AutoRebillFeedback({
-	controls: { change, setupConfirmed },
+	controls: { change },
 	editing,
 }: {
 	controls: AutoRebillControls;
 	editing: boolean;
 }) {
-	let kind: keyof typeof REBILL_FEEDBACK | undefined;
-	if (!editing && setupConfirmed) {
-		kind = "setup";
-	} else if (!editing && change.isSuccess) {
-		const result = change.data.kind;
-		if (result === "update" || result === "disable") {
-			kind = result;
-		}
-	}
+	const result = editing ? undefined : change.data?.kind;
+	const kind = result === "checkout" ? undefined : result;
 
 	return (
 		<div className={kind ? undefined : "visually-hidden"} role="status">
@@ -280,7 +218,6 @@ function AutoRebillHeader({
 	data,
 	editing,
 	onToggleSetup,
-	pending,
 	setupSelected,
 	showPrompt,
 }: {
@@ -288,12 +225,12 @@ function AutoRebillHeader({
 	data: AutoRebillStatus;
 	editing: boolean;
 	onToggleSetup: (checked: boolean) => void;
-	pending: boolean;
 	setupSelected: boolean;
 	showPrompt: boolean;
 }) {
 	const id = useId();
 	const { change, disable } = controls;
+	const pending = data.setup_pending;
 	const showSwitch =
 		!editing && (showPrompt || (data.enabled && data.can_disable && !pending));
 	const locked = change.isPending;
@@ -354,48 +291,6 @@ function AutoRebillHeader({
 	);
 }
 
-function SetupCheckoutHandoff({
-	canDisable,
-	checkoutUrl,
-	controls,
-	onDone,
-}: {
-	canDisable: boolean;
-	checkoutUrl: string;
-	controls: AutoRebillControls;
-	onDone: () => void;
-}) {
-	return (
-		<div className="stack">
-			<p role="status">Finish setup on Stripe to save your payment method.</p>
-			<a
-				className="btn primary"
-				href={checkoutUrl}
-				rel="noopener noreferrer"
-				target="_blank"
-			>
-				Open Stripe setup
-			</a>
-			<div className="rebill-actions">
-				{canDisable ? (
-					<button
-						aria-busy={controls.change.isPending}
-						className="btn"
-						disabled={controls.change.isPending}
-						onClick={controls.disable}
-						type="button"
-					>
-						Cancel setup
-					</button>
-				) : null}
-				<button className="btn" onClick={onDone} type="button">
-					Done
-				</button>
-			</div>
-		</div>
-	);
-}
-
 function remainingMonthlyCap(
 	data: AutoRebillStatus,
 	pendingSettings?: AutoRebillSettings
@@ -426,60 +321,95 @@ function RebillProblem({
 	);
 }
 
+function RebillAmounts({
+	settings,
+	usage,
+}: {
+	settings: AutoRebillSettings;
+	usage?: TeamUsage;
+}) {
+	return (
+		<>
+			<dt>Balance trigger</dt>
+			<dd className="rebill-value">
+				<AutopayUsage
+					as="span"
+					cents={settings.threshold_cents}
+					kind="trigger"
+					usage={usage}
+				/>
+				<span>{money(settings.threshold_cents)}</span>
+			</dd>
+			<dt>Top-up amount</dt>
+			<dd className="rebill-value">
+				<AutopayUsage
+					as="span"
+					cents={settings.rebill_amount_cents}
+					kind="interval"
+					usage={usage}
+				/>
+				<span>{money(settings.rebill_amount_cents)}</span>
+			</dd>
+			<dt>Monthly cap (UTC)</dt>
+			<dd>{money(settings.monthly_cap_cents)}</dd>
+		</>
+	);
+}
+
+function PendingRebillSettings({
+	settings,
+	usage,
+}: {
+	settings?: AutoRebillSettings;
+	usage?: TeamUsage;
+}) {
+	return (
+		<section className="rebill-replacement">
+			<h3>Pending setup</h3>
+			{settings ? (
+				<dl className="rebill-summary">
+					<RebillAmounts settings={settings} usage={usage} />
+				</dl>
+			) : null}
+			<p className="credits-secondary">
+				Current settings stay active until setup finishes.
+			</p>
+		</section>
+	);
+}
+
+function hasSavedRebillSettings(data: AutoRebillStatus) {
+	return (
+		data.rebill_amount_cents > 0 &&
+		(data.enabled ||
+			data.state === "payment_processing" ||
+			data.cap_reserved_this_month_cents > 0)
+	);
+}
+
 function RebillSummary({
 	data,
-	pending = data.setup_pending,
-	submittedSettings,
 	usage,
 }: {
 	data: AutoRebillStatus;
-	pending?: boolean;
-	submittedSettings?: AutoRebillSettings;
 	usage?: TeamUsage;
 }) {
-	const settings = pending
-		? (data.pending_settings ?? submittedSettings)
-		: data;
+	const pendingSettings = data.setup_pending
+		? data.pending_settings
+		: undefined;
 	const hasPendingPayment = data.cap_reserved_this_month_cents > 0;
-	const showSettings =
-		settings &&
-		settings.rebill_amount_cents > 0 &&
-		(data.enabled ||
-			pending ||
-			data.state === "payment_processing" ||
-			hasPendingPayment);
-	const capRemaining = remainingMonthlyCap(
-		data,
-		pending ? settings : undefined
-	);
+	const hasActiveSettings = hasSavedRebillSettings(data);
+	const firstSetup =
+		data.enabled || hasActiveSettings ? undefined : pendingSettings;
+	const settings = hasActiveSettings ? data : firstSetup;
+	const capRemaining = remainingMonthlyCap(data, firstSetup);
 	return (
 		<>
-			{showSettings || hasPendingPayment ? (
+			{settings || hasPendingPayment ? (
 				<dl className="rebill-summary">
-					{showSettings ? (
+					{settings ? (
 						<>
-							<dt>Balance trigger</dt>
-							<dd className="rebill-value">
-								<AutopayUsage
-									as="span"
-									cents={settings.threshold_cents}
-									kind="trigger"
-									usage={usage}
-								/>
-								<span>{money(settings.threshold_cents)}</span>
-							</dd>
-							<dt>Top-up amount</dt>
-							<dd className="rebill-value">
-								<AutopayUsage
-									as="span"
-									cents={settings.rebill_amount_cents}
-									kind="interval"
-									usage={usage}
-								/>
-								<span>{money(settings.rebill_amount_cents)}</span>
-							</dd>
-							<dt>Monthly cap (UTC)</dt>
-							<dd>{money(settings.monthly_cap_cents)}</dd>
+							<RebillAmounts settings={settings} usage={usage} />
 							<dt>Used this month</dt>
 							<dd>{money(data.cap_used_this_month_cents)}</dd>
 						</>
@@ -490,13 +420,16 @@ function RebillSummary({
 							<dd>{money(data.cap_reserved_this_month_cents)}</dd>
 						</>
 					) : null}
-					{showSettings ? (
+					{settings ? (
 						<>
 							<dt>Cap remaining</dt>
 							<dd>{money(capRemaining)}</dd>
 						</>
 					) : null}
 				</dl>
+			) : null}
+			{data.enabled && data.setup_pending ? (
+				<PendingRebillSettings settings={pendingSettings} usage={usage} />
 			) : null}
 			{hasPendingPayment ? (
 				<p className="credits-secondary">
@@ -524,7 +457,7 @@ function RebillButtons({
 	team: string;
 }) {
 	const canCancelSetup = data.can_disable && data.setup_pending;
-	const canResumeSetup = data.can_resume_setup;
+	const canResumeSetup = data.setup_pending && data.can_resume_setup;
 	const stripeAction = canResumeSetup
 		? controls.resumeSetup
 		: controls.changePaymentMethod;
@@ -532,59 +465,67 @@ function RebillButtons({
 		controls.change.isPending &&
 		controls.change.variables.kind ===
 			(canResumeSetup ? "resume-setup" : "change-method");
-	const hasActions = data.can_update_settings || canCancelSetup || stripeAction;
+	if (!(data.can_update_settings || canCancelSetup || stripeAction)) {
+		return null;
+	}
 	return (
-		<>
-			{hasActions ? (
-				<div className="rebill-actions">
-					{data.can_update_settings ? (
-						<Link
-							className="btn"
-							disabled={controls.change.isPending}
-							params={{ team }}
-							search={{}}
-							state={{ autopayFromCredits: true }}
-							to="/teams/$team/credits/autopay"
-						>
-							Edit settings
-						</Link>
-					) : null}
-					{canCancelSetup ? (
-						<button
-							aria-busy={controls.change.isPending}
-							className="btn"
-							disabled={controls.change.isPending}
-							onClick={controls.disable}
-							type="button"
-						>
-							Cancel setup
-						</button>
-					) : null}
-					{stripeAction ? (
-						<button
-							aria-busy={openingStripe}
-							className="btn primary"
-							disabled={controls.change.isPending}
-							onClick={stripeAction}
-							type="button"
-						>
-							<ButtonLabels active={openingStripe} alternate="Opening Stripe…">
-								{canResumeSetup
-									? "Continue setup on Stripe"
-									: "Update payment on Stripe"}
-							</ButtonLabels>
-						</button>
-					) : null}
-				</div>
+		<div className="rebill-actions">
+			{data.can_update_settings ? (
+				<Link
+					className="btn"
+					disabled={controls.change.isPending}
+					params={{ team }}
+					search={{}}
+					state={{ autopayFromCredits: true }}
+					to="/teams/$team/credits/autopay"
+				>
+					Edit settings
+				</Link>
 			) : null}
-			{!(data.can_configure || data.can_update_settings || data.can_disable) &&
-			data.state !== "payment_processing" ? (
-				<p className="credits-secondary">
-					{data.enabled
-						? "A team purchaser can manage autopay. Only the purchaser who authorized it can edit the saved amounts."
-						: "A team purchaser can enable autopay."}
-				</p>
+			{canCancelSetup ? (
+				<button
+					aria-busy={controls.change.isPending}
+					className="btn"
+					disabled={controls.change.isPending}
+					onClick={controls.disable}
+					type="button"
+				>
+					{data.enabled ? "Turn off autopay" : "Cancel setup"}
+				</button>
 			) : null}
-		</>
+			{stripeAction ? (
+				<button
+					aria-busy={openingStripe}
+					className="btn primary"
+					disabled={controls.change.isPending}
+					onClick={stripeAction}
+					type="button"
+				>
+					<ButtonLabels active={openingStripe} alternate="Opening Stripe…">
+						{canResumeSetup
+							? "Continue setup on Stripe"
+							: "Update payment on Stripe"}
+					</ButtonLabels>
+				</button>
+			) : null}
+		</div>
+	);
+}
+
+function RebillPermissions({ data }: { data: AutoRebillStatus }) {
+	if (
+		data.can_configure ||
+		data.can_update_settings ||
+		data.can_disable ||
+		data.state === "payment_processing"
+	) {
+		return null;
+	}
+	return (
+		<p className="credits-secondary">
+			{data.enabled
+				? "A team purchaser can manage autopay. Only the purchaser who authorized it can edit the saved amounts."
+				: "A team purchaser can enable autopay."}
+		</p>
 	);
 }

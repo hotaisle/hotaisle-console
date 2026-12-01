@@ -82,10 +82,7 @@ function CreditsContent({
 	});
 
 	const { data } = rebill.status;
-	const showSetupCheckout = Boolean(
-		rebill.change.data?.kind === "setup" && !rebill.setupConfirmed
-	);
-	const canEnableHere = canConfigureInCheckout(data, showSetupCheckout);
+	const canEnableHere = canConfigureInCheckout(data);
 	const autopayActive = canEnableHere && wantAutopay;
 	const panelBack = editingAutopay
 		? {
@@ -165,7 +162,7 @@ function CreditsContent({
 							Open Stripe checkout
 						</a>
 						<button className="btn" onClick={onDone} type="button">
-							Done
+							Cancel
 						</button>
 					</div>
 				</div>
@@ -195,12 +192,11 @@ function CreditsContent({
 							autopayEnabled={autopayActive}
 							controls={rebill}
 							onCloseEditor={editingAutopay ? back.onClick : undefined}
-							onDone={onDone}
 							onToggleAutopay={toggleAutopay}
 							team={team}
 							usage={usage}
 						/>
-						{showSetupCheckout || editingAutopay ? null : (
+						{editingAutopay ? null : (
 							<section aria-label={checkoutLabel}>
 								<CreditsCheckoutForm
 									autopayActive={autopayActive}
@@ -218,6 +214,20 @@ function CreditsContent({
 			</div>
 		</PanelPage>
 	);
+}
+
+function savedCheckoutValues(
+	saved: AutoRebillSettings,
+	current: CheckoutValues
+): CheckoutValues {
+	const amount = saved.rebill_amount_cents / 100;
+	const isPreset = AMOUNTS.includes(amount);
+	return {
+		amount: isPreset ? amount : current.amount,
+		cap: formatDollarInput(saved.monthly_cap_cents),
+		custom: isPreset ? "" : formatDollarInput(saved.rebill_amount_cents),
+		threshold: formatDollarInput(saved.threshold_cents),
+	};
 }
 
 function CreditsCheckoutForm({
@@ -325,19 +335,14 @@ function CreditsCheckoutForm({
 			oneTimeValues.current = undefined;
 			return;
 		}
-		const saved = previousSettingsRef.current;
-		if (autopayActive && saved && !oneTimeValues.current) {
+		if (autopayActive && !oneTimeValues.current) {
 			const current = form.state.values;
-			const amount = saved.rebill_amount_cents / 100;
-			const isPreset = AMOUNTS.includes(amount);
 			oneTimeValues.current = current;
-			form.reset({
-				amount: isPreset ? amount : current.amount,
-				cap: formatDollarInput(saved.monthly_cap_cents),
-				custom: isPreset ? "" : formatDollarInput(saved.rebill_amount_cents),
-				threshold: formatDollarInput(saved.threshold_cents),
-			});
-			return;
+			const saved = previousSettingsRef.current;
+			if (saved) {
+				form.reset(savedCheckoutValues(saved, current));
+				return;
+			}
 		}
 		for (const name of ["custom", "threshold", "cap"] as const) {
 			form.setFieldMeta(name, (previous) => ({
@@ -346,10 +351,7 @@ function CreditsCheckoutForm({
 				errors: [],
 			}));
 		}
-		if (!autopayActive) {
-			return;
-		}
-		if (!form.getFieldMeta("cap")?.isDirty) {
+		if (autopayActive && !form.getFieldMeta("cap")?.isDirty) {
 			const current = form.state.values;
 			const selectedCents =
 				dollarCents(current.custom.trim() || String(current.amount)) ?? 0;
@@ -451,8 +453,8 @@ function checkoutCopy(autopayActive: boolean, cents: number | undefined) {
 	}
 	const submit =
 		cents !== undefined && cents > 0
-			? `Continue to Stripe · ${money(cents, cents % 100 === 0 ? 0 : 2)}`
-			: "Continue to Stripe";
+			? `Top-up on Stripe * ${money(cents, cents % 100 === 0 ? 0 : 2)}`
+			: "Top-up on Stripe";
 	return {
 		min: 20,
 		pending: "Preparing checkout…",

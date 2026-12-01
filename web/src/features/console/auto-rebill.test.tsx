@@ -18,9 +18,8 @@ import { useNavigation } from "./use-navigation";
 
 const SET_UP_AUTOPAY = "Set up autopay";
 const AUTOPAY = "Autopay";
-const OPEN_SETUP = "Open Stripe setup";
 const RESUME_SETUP = "Continue setup on Stripe";
-const CHECKOUT_PATTERN = /^Continue to Stripe · /u;
+const CHECKOUT_PATTERN = /^Top-up on Stripe \* /u;
 const AMOUNT_250 = /\$250/u;
 const PENDING_PAYMENT_CAP = /Pending payments count toward the cap/u;
 const FAILED_AUTOPAY = /The automatic payment failed and will not be retried/u;
@@ -96,7 +95,7 @@ describe("autopay controls", () => {
 		const toggle = await screen.findByRole("switch", { name: SET_UP_AUTOPAY });
 		expect(toggle).not.toBeChecked();
 		expect(
-			screen.getByRole("button", { name: "Continue to Stripe · $100" })
+			screen.getByRole("button", { name: "Top-up on Stripe * $100" })
 		).toBeInTheDocument();
 		expect(
 			screen.queryByRole("button", { name: "Set up autopay on Stripe" })
@@ -166,7 +165,7 @@ describe("autopay controls", () => {
 		"https://checkout.stripe.com/setup",
 		"https://admin.hotaisle.app/r/rebill-fixture",
 	])(
-		"opens setup checkout %s and shows the submitted amounts without claiming activation",
+		"opens setup checkout %s and shows the API's pending amounts without claiming activation",
 		async (url) => {
 			const replace = vi.fn();
 			const tab = {
@@ -186,16 +185,21 @@ describe("autopay controls", () => {
 				await screen.findByRole("switch", { name: SET_UP_AUTOPAY })
 			);
 			await user.click(screen.getByRole("radio", { name: AMOUNT_250 }));
-			vi.mocked(api.autoRebill).mockResolvedValue(
-				autoRebillStatus({
-					can_disable: true,
-					cap_remaining_this_month_cents: 0,
-					monthly_cap_cents: 0,
-					rebill_amount_cents: 0,
-					setup_pending: true,
-					threshold_cents: 0,
-				})
-			);
+			const pending = autoRebillStatus({
+				can_disable: true,
+				can_resume_setup: true,
+				cap_remaining_this_month_cents: 0,
+				monthly_cap_cents: 0,
+				pending_settings: {
+					monthly_cap_cents: 50_000,
+					rebill_amount_cents: 25_000,
+					threshold_cents: 5000,
+				},
+				rebill_amount_cents: 0,
+				setup_pending: true,
+				threshold_cents: 0,
+			});
+			vi.mocked(api.autoRebill).mockResolvedValue(pending);
 			await user.click(
 				screen.getByRole("button", { name: "Set up autopay on Stripe" })
 			);
@@ -206,10 +210,9 @@ describe("autopay controls", () => {
 					threshold_cents: 5000,
 				})
 			);
-			const openSetup = await screen.findByRole("link", { name: OPEN_SETUP });
-			expect(openSetup).toHaveAttribute("target", "_blank");
-			expect(openSetup).toHaveAttribute("href", url);
-			expect(openSetup).toHaveAttribute("rel", "noopener noreferrer");
+			expect(
+				await screen.findByRole("button", { name: RESUME_SETUP })
+			).toBeVisible();
 			expect(
 				screen.getByText("Setup pending", { exact: true })
 			).toBeInTheDocument();
@@ -218,10 +221,27 @@ describe("autopay controls", () => {
 			expect(screen.queryByText(PENDING_PAYMENT_CAP)).not.toBeInTheDocument();
 			expect(screen.queryByText("On", { exact: true })).not.toBeInTheDocument();
 			expect(
-				screen.queryByRole("button", { name: CHECKOUT_PATTERN })
-			).not.toBeInTheDocument();
+				screen.getByRole("button", { name: "Top-up on Stripe * $100" })
+			).toBeVisible();
 			await waitFor(() => expect(replace).toHaveBeenCalledWith(url));
 			expect(tab.opener).toBeNull();
+
+			vi.mocked(api.autoRebill).mockResolvedValue({
+				...pending,
+				can_resume_setup: false,
+			});
+			await act(() =>
+				client.invalidateQueries({ queryKey: ["auto-rebill", "lab"] })
+			);
+			expect(screen.getByText("Setup pending", { exact: true })).toBeVisible();
+			expect(screen.getByText("$250.00")).toBeVisible();
+			await waitFor(() => {
+				expect(screen.queryByRole("button", { name: RESUME_SETUP })).toBeNull();
+			});
+			expect(
+				screen.queryByRole("link", { name: "Open Stripe setup" })
+			).toBeNull();
+
 			vi.mocked(api.autoRebill).mockResolvedValue(
 				autoRebillStatus({
 					can_disable: true,
@@ -238,10 +258,10 @@ describe("autopay controls", () => {
 			).toBeInTheDocument();
 			expect(screen.queryByText("$250.00")).not.toBeInTheDocument();
 			expect(
-				screen.queryByRole("link", { name: OPEN_SETUP })
+				screen.queryByRole("button", { name: RESUME_SETUP })
 			).not.toBeInTheDocument();
 			expect(
-				screen.getByRole("button", { name: "Continue to Stripe · $100" })
+				screen.getByRole("button", { name: "Top-up on Stripe * $100" })
 			).toBeInTheDocument();
 		}
 	);
@@ -285,7 +305,7 @@ describe("autopay controls", () => {
 		).not.toBeInTheDocument();
 		expect(autopay.queryByRole("switch")).not.toBeInTheDocument();
 		expect(
-			screen.getByRole("button", { name: "Continue to Stripe · $100" })
+			screen.getByRole("button", { name: "Top-up on Stripe * $100" })
 		).toBeVisible();
 	});
 	it("warns below 24 hours at the trigger, not at exactly 24 hours", async () => {
@@ -681,6 +701,16 @@ describe("autopay controls", () => {
 		const setup = vi.spyOn(api, "setupAutoRebill").mockImplementation(() => {
 			vi.mocked(api.autoRebill).mockResolvedValue({
 				...original,
+				...latest,
+				can_resume_setup: true,
+				can_update_settings: false,
+				cap_remaining_this_month_cents: 65_000,
+				cap_used_this_month_cents: 10_000,
+				pending_settings: {
+					monthly_cap_cents: 90_000,
+					rebill_amount_cents: 15_000,
+					threshold_cents: 9000,
+				},
 				setup_pending: true,
 			});
 			return Promise.resolve({ checkout_url: url, expires_at: "2030-01-01" });
@@ -691,15 +721,31 @@ describe("autopay controls", () => {
 		vi.mocked(api.autoRebill).mockResolvedValueOnce({ ...original, ...latest });
 		await user.click(button);
 
-		const open = await screen.findByRole("link", { name: OPEN_SETUP });
-		expect(open).toHaveAttribute("href", url);
+		expect(
+			await screen.findByRole("button", { name: RESUME_SETUP })
+		).toBeVisible();
 		expect(setup).toHaveBeenCalledExactlyOnceWith("lab", latest);
 		await waitFor(() => expect(replace).toHaveBeenCalledExactlyOnceWith(url));
 		expect(screen.getByText("Setup pending", { exact: true })).toBeVisible();
 		expect(screen.getByText("$137.29")).toBeVisible();
+		expect(screen.getByText("$650.00")).toBeVisible();
+		// An unapproved cap increase must not inflate the remaining active cap.
+		expect(screen.queryByText("$800.00")).toBeNull();
+		const pending = screen.getByRole("heading", {
+			name: "Pending setup",
+		}).parentElement;
+		expect(pending).toHaveTextContent("$150.00");
+		expect(pending).toHaveTextContent("$900.00");
+		expect(
+			screen.getByRole("button", { name: "Turn off autopay" })
+		).toBeVisible();
+		expect(screen.queryByRole("button", { name: "Cancel setup" })).toBeNull();
+		expect(screen.queryByRole("link", { name: EDIT_SETTINGS })).toBeNull();
 		expect(screen.getByText("Visa ending 4242")).toBeVisible();
 		expect(screen.queryByRole("textbox", { name: TOP_UP_AMOUNT })).toBeNull();
-		expect(screen.queryByRole("button", { name: CHECKOUT_PATTERN })).toBeNull();
+		expect(
+			screen.getByRole("button", { name: CHECKOUT_PATTERN })
+		).toBeVisible();
 
 		vi.mocked(api.autoRebill).mockResolvedValue({
 			...original,
@@ -710,7 +756,7 @@ describe("autopay controls", () => {
 			client.invalidateQueries({ queryKey: ["auto-rebill", "lab"] })
 		);
 		expect(await screen.findByText("Mastercard ending 8888")).toBeVisible();
-		expect(screen.queryByRole("link", { name: OPEN_SETUP })).toBeNull();
+		expect(screen.queryByRole("button", { name: RESUME_SETUP })).toBeNull();
 		expect(
 			screen.getByRole("button", { name: CHECKOUT_PATTERN })
 		).toBeVisible();

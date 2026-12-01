@@ -152,6 +152,38 @@ describe("development preview machine lifecycle", () => {
 		});
 		expect(status).not.toHaveProperty("pending_settings");
 	});
+	it("keeps the active policy during payment-method setup until turned off", async () => {
+		const api = new PreviewAPI("auto-rebill-replacement");
+		const path = "/api/teams/preview/auto-rebill/";
+		const status = await (await request(api, "GET", path)).json();
+		expect(status).toMatchObject({
+			can_disable: true,
+			can_resume_setup: true,
+			can_update_settings: false,
+			cap_remaining_this_month_cents: 40_000,
+			enabled: true,
+			monthly_cap_cents: 50_000,
+			pending_settings: {
+				monthly_cap_cents: 75_000,
+				rebill_amount_cents: 15_000,
+				threshold_cents: 7500,
+			},
+			rebill_amount_cents: 10_000,
+			setup_pending: true,
+			threshold_cents: 5000,
+		});
+		expect(
+			(await request(api, "PATCH", path, status.pending_settings)).status
+		).toBe(409);
+		expect((await request(api, "DELETE", path)).status).toBe(204);
+		const cleared = await (await request(api, "GET", path)).json();
+		expect(cleared).toMatchObject({
+			can_resume_setup: false,
+			enabled: false,
+			setup_pending: false,
+		});
+		expect(cleared).not.toHaveProperty("pending_settings");
+	});
 	it("keeps a processing payment reserved after simulated autopay is turned off", async () => {
 		const api = new PreviewAPI("auto-rebill-processing");
 		const path = "/api/teams/preview/auto-rebill/";

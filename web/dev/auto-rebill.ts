@@ -60,6 +60,12 @@ export class PreviewAutoRebill {
 				{ status: 409 }
 			);
 		}
+		if (this.state === "replacement_pending") {
+			return Response.json(
+				{ message: "Automatic rebill setup is already pending." },
+				{ status: 409 }
+			);
+		}
 		const settings = (await request.json()) as AutoRebillSettings;
 		if (
 			![
@@ -83,7 +89,9 @@ export class PreviewAutoRebill {
 	private status(now: number): AutoRebillStatus {
 		const date = new Date(now);
 		const previewState = this.state;
-		const setupPending = previewState === "setup_pending";
+		const setupPending =
+			previewState === "setup_pending" ||
+			previewState === "replacement_pending";
 		const failedTopUp = previewState === "failed_top_up";
 		const settings =
 			this.enabled || this.reserved > 0
@@ -93,8 +101,14 @@ export class PreviewAutoRebill {
 			0,
 			settings.monthly_cap_cents - this.used - this.reserved
 		);
-		let state: AutoRebillStatus["state"] =
-			setupPending || failedTopUp ? "disabled" : previewState;
+		let state: AutoRebillStatus["state"];
+		if (previewState === "replacement_pending") {
+			state = "enabled";
+		} else if (previewState === "setup_pending" || failedTopUp) {
+			state = "disabled";
+		} else {
+			state = previewState;
+		}
 		if (state === "enabled" && remaining < this.settings.rebill_amount_cents) {
 			state = "capped";
 		}
@@ -104,7 +118,7 @@ export class PreviewAutoRebill {
 			can_disable: this.enabled || setupPending,
 			can_open_billing_portal: false,
 			can_resume_setup: setupPending,
-			can_update_settings: this.enabled,
+			can_update_settings: this.enabled && !setupPending,
 			cap_remaining_this_month_cents: remaining,
 			cap_reserved_this_month_cents: this.reserved,
 			cap_used_this_month_cents: this.used,
@@ -117,7 +131,18 @@ export class PreviewAutoRebill {
 			).toISOString(),
 			setup_pending: setupPending,
 			state,
-			...(setupPending ? { pending_settings: this.settings } : {}),
+			...(setupPending
+				? {
+						pending_settings:
+							previewState === "replacement_pending"
+								? {
+										monthly_cap_cents: 75_000,
+										rebill_amount_cents: 15_000,
+										threshold_cents: 7500,
+									}
+								: this.settings,
+					}
+				: {}),
 			...(failedTopUp
 				? {
 						problem: {

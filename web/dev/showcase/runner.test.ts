@@ -275,7 +275,7 @@ describe("showcase playback", () => {
 			STORYBOARD.flatMap((scene) => scene.actions ?? []).some(
 				(action) =>
 					action.text?.includes("Set up autopay") ||
-					action.text?.includes("Continue to Stripe") ||
+					action.text?.includes("Top-up on Stripe") ||
 					(action.kind === "click" &&
 						action.selector.includes('type="submit"') &&
 						action.selector.includes("rebill"))

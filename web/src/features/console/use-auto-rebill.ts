@@ -23,14 +23,8 @@ type Change =
 	| { kind: "update"; settings: AutoRebillSettings }
 	| { kind: "disable" };
 type ChangeResult =
-	| {
-			kind: "setup";
-			settings: AutoRebillSettings;
-			statusUpdateCount: number;
-			url: string;
-	  }
-	| { kind: "resume-setup"; url: string }
-	| { kind: "update" | "disable" };
+	| { kind: "checkout"; url: string }
+	| { kind: "update" | "disable" | "cancel-setup" };
 export interface AutoRebillControls {
 	change: UseMutationResult<ChangeResult, Error, Change>;
 	changePaymentMethod?: () => void;
@@ -39,7 +33,6 @@ export interface AutoRebillControls {
 	refresh: () => void;
 	resumeSetup: () => void;
 	save: (settings: AutoRebillSettings) => Promise<boolean>;
-	setupConfirmed: boolean;
 	startSetup: (settings: AutoRebillSettings) => Promise<boolean>;
 	status: UseQueryResult<AutoRebillStatus, Error>;
 }
@@ -92,7 +85,12 @@ export function useAutoRebill(team: string): AutoRebillControls {
 					// Turning Autopay off clears the saved amounts on the server.
 					client.setQueryData(previousSettingsKey, settingsFromStatus(current));
 				}
-				return { kind: value.kind };
+				return {
+					kind:
+						current?.setup_pending && !current.enabled
+							? "cancel-setup"
+							: "disable",
+				};
 			}
 			if (value.kind === "update") {
 				await api.updateAutoRebill(team, value.settings);
@@ -100,7 +98,7 @@ export function useAutoRebill(team: string): AutoRebillControls {
 			}
 			if (value.kind === "resume-setup") {
 				const session = await api.resumeAutoRebillSetup(team);
-				return { kind: value.kind, url: checkoutURL(session.checkout_url) };
+				return { kind: "checkout", url: checkoutURL(session.checkout_url) };
 			}
 			const settings =
 				value.kind === "setup"
@@ -109,14 +107,7 @@ export function useAutoRebill(team: string): AutoRebillControls {
 							await client.fetchQuery({ ...statusQuery, staleTime: 0 })
 						);
 			const session = await api.setupAutoRebill(team, settings);
-			const statusUpdateCount =
-				client.getQueryState(queryKey)?.dataUpdateCount ?? 0;
-			return {
-				kind: "setup",
-				settings,
-				statusUpdateCount,
-				url: checkoutURL(session.checkout_url),
-			};
+			return { kind: "checkout", url: checkoutURL(session.checkout_url) };
 		},
 		onSettled: (_result, error, value) => {
 			if (value.kind === "resume-setup") {
@@ -141,10 +132,10 @@ export function useAutoRebill(team: string): AutoRebillControls {
 					tab?.close();
 					return false;
 				}
-				if (result.kind === "setup" || result.kind === "resume-setup") {
+				if (result.kind === "checkout") {
 					if (tab && !tab.closed) {
 						tab.location.replace(result.url);
-					} else if (result.kind === "resume-setup" && !tab) {
+					} else if (!tab) {
 						window.location.assign(result.url);
 					}
 				}
@@ -185,14 +176,6 @@ export function useAutoRebill(team: string): AutoRebillControls {
 	const refresh = useCallback(() => {
 		status.refetch();
 	}, [status]);
-	const setupConfirmed = Boolean(
-		change.data?.kind === "setup" &&
-			!status.isFetching &&
-			status.data?.enabled &&
-			!status.data.setup_pending &&
-			(client.getQueryState(queryKey)?.dataUpdateCount ?? 0) >
-				change.data.statusUpdateCount
-	);
 	return {
 		change,
 		changePaymentMethod: canChangePaymentMethod(status.data)
@@ -205,7 +188,6 @@ export function useAutoRebill(team: string): AutoRebillControls {
 		resumeSetup,
 		save,
 		startSetup,
-		setupConfirmed,
 		status,
 	};
 }

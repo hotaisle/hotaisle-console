@@ -299,6 +299,17 @@
 .rebill-actions:has(> :nth-child(2)) > * {
 	flex: 1 1 auto;
 }
+.rebill-replacement {
+	display: grid;
+	gap: 0.5rem;
+	padding-block-start: 0.75rem;
+	border-block-start: 1px solid var(--line-2);
+}
+.rebill-replacement h3 {
+	margin: 0;
+	font-size: inherit;
+	font-weight: 600;
+}
 .rebill-summary {
 	display: grid;
 	grid-template-columns: minmax(min-content, 1fr) minmax(0, auto);

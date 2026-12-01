@@ -93,10 +93,20 @@ export function ConsolePanel({ context }: { context: ConsoleContext }) {
 	const showImage = useCallback(() => push("image"), [push]);
 	const showOrder = useCallback(() => push("order"), [push]);
 	const showCredits = useCallback(() => push("credits"), [push]);
-	const creditsDone = useCallback(async () => {
-		await balance.refresh();
-		back();
-	}, [balance.refresh, back]);
+	const cancelCheckout = useCallback(() => {
+		void balance.refresh();
+		if (backView === "order" || (backView === "home" && rootIsOrder)) {
+			// Keep the launch selections in the previous URL.
+			back();
+			return;
+		}
+		router.navigate({
+			params: { team: team.handle },
+			replace: true,
+			search: {},
+			to: rootIsOrder ? "/teams/$team/machines" : "/teams/$team/launch",
+		});
+	}, [back, backView, balance.refresh, rootIsOrder, router, team.handle]);
 	const saveImage = useCallback(
 		async (url: string) => {
 			await cloudInitVault.save(url);
@@ -184,7 +194,7 @@ export function ConsolePanel({ context }: { context: ConsoleContext }) {
 				editingAutopay={editingAutopay}
 				loading={!creditsReady(context)}
 				notice={notice}
-				onDone={creditsDone}
+				onDone={cancelCheckout}
 				team={h}
 				usage={b}
 				waitingForCapacity={

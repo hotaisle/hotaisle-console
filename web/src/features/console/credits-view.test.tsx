@@ -7,7 +7,7 @@ import { api } from "../../lib/api";
 import { CreditsView } from "./credits-view";
 import { autoRebillQuery } from "./use-auto-rebill";
 
-const CHECKOUT_PATTERN = /Continue to Stripe/u;
+const CHECKOUT_PATTERN = /Top-up on Stripe/u;
 const AMOUNT_PATTERN = /\$250/u;
 const CUSTOM_AMOUNT = /^Custom amount/u;
 const SET_UP_AUTOPAY = "Set up autopay";
@@ -110,7 +110,7 @@ describe("credits checkout", () => {
 		});
 		expect(amount).toHaveFocus();
 		expect(
-			screen.getByRole("button", { name: "Continue to Stripe · $75" })
+			screen.getByRole("button", { name: "Top-up on Stripe * $75" })
 		).toBeVisible();
 	});
 	it("still offers one-time checkout if Autopay status is unavailable", async () => {
@@ -206,7 +206,7 @@ describe("credits checkout", () => {
 		expect(screen.getByRole("group", { name: "Top-up amount" })).toBeVisible();
 		expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 		await user.click(
-			screen.getByRole("button", { name: "Continue to Stripe · $20.55" })
+			screen.getByRole("button", { name: "Top-up on Stripe * $20.55" })
 		);
 		await waitFor(() => expect(buy).toHaveBeenCalledWith("lab", 2055));
 	});
@@ -272,6 +272,8 @@ describe("credits checkout", () => {
 			"_blank"
 		);
 		expect(done).not.toHaveBeenCalled();
+		await user.click(screen.getByRole("button", { name: "Cancel" }));
+		expect(done).toHaveBeenCalledOnce();
 	});
 	it("keeps the checkout link usable when automatic tab opening is blocked", async () => {
 		vi.spyOn(api, "buyCredits").mockResolvedValue({

@@ -20,12 +20,18 @@ export const SCENARIOS = [
 export type PreviewRebillState =
 	| Exclude<AutoRebillStatus["state"], "payment_failed">
 	| "setup_pending"
+	| "replacement_pending"
 	| "failed_top_up";
 
 export const AUTOPAY_SCENARIOS = [
 	{ id: "auto-rebill-setup", label: "Setup", state: "disabled" },
 	{ id: "auto-rebill-pending", label: "Setup pending", state: "setup_pending" },
 	{ id: "auto-rebill", label: "Active", state: "enabled" },
+	{
+		id: "auto-rebill-replacement",
+		label: "Payment update pending",
+		state: "replacement_pending",
+	},
 	{
 		id: "auto-rebill-processing",
 		label: "Payment processing",

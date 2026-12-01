@@ -53,12 +53,13 @@ the eight-hour minimum and release receipt. Console opens a local, read-only moc
 its simulated API response never contains a real session URL.
 
 Use the Autopay row to open [Setup](http://preview.localhost:8787/__preview/?scenario=auto-rebill-setup),
-Setup pending, Active, Payment processing, Payment failed, or Cap reached. The header shows the
-current Autopay status beside the balance, with a green **Autopay on** badge when active.
-**Setup pending** also shows the amounts awaiting Stripe authorization. In Setup, turn on **Set up
-autopay** to inspect the form with a low balance. **Payment failed** shows Autopay off and highlights
-that the failed top-up won't be
-retried. The orange **Autopay disabled** badge opens Add credits from other pages and stays visible
+Setup pending, Active, Payment update pending, Payment processing, Payment failed, or Cap reached.
+The header shows the current Autopay status beside the balance, with a green **Autopay on** badge when active.
+**Setup pending** shows the amounts awaiting Stripe authorization. **Payment update pending** shows
+the current policy and remaining cap separately from the amounts awaiting approval. In Setup,
+turn on **Set up autopay** to inspect the form with a low balance. **Payment failed** shows Autopay
+off and highlights that the failed top-up won't be retried. The orange **Autopay disabled** badge
+opens Add credits from other pages and stays visible
 in the header on Add credits. The old settings and payment method are cleared, and restarting Autopay
 requires a new Stripe authorization. You can cancel pending setup, edit settings, or turn off simulated
 autopay. **Cap reached** shows the **Autopay cap reached** badge when the remaining monthly cap can't
@@ -444,6 +445,8 @@ one-time checkout form usable while it loads. A divider separates Autopay from t
 labeled **Top-up amount** for one-time credits and **Autopay amount** when setting up Autopay.
 The Add credits Back control returns to the page that opened checkout, preserving launch choices in
 the URL. A direct checkout link goes back to the same team's machine page.
+**Cancel** on the one-time Stripe checkout screen returns to the same team's compute picker
+without waiting for a balance refresh. It does not cancel the Stripe session itself.
 
 **Autopay settings** has its own team URL (`/teams/$team/credits/autopay`). When opened from
 **Add credits**, it adds a history entry. Browser Back, the panel arrow, and **Cancel** return to
