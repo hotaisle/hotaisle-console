@@ -42,7 +42,7 @@ follow [the publication policy](SECURITY-PUBLICATION.md).
 | ------------------------------------------------------------------------- | --------------------------------------------------------------------- |
 | `web/src/`, `web/dev/`                                                    | Real components plus browser-only preview fixtures                    |
 | `web/dev/showcase/storyboard.ts`                                          | Actions, exact spoken/subtitle text, scene durations                  |
-| `web/dev/showcase/presentation.ts`                                        | Scene headings, caption motion, and contrast during the theme change  |
+| `web/dev/showcase/presentation.ts`                                        | Caption placement, motion, and contrast during the theme change       |
 | `worker/scripts/prepare-showcase.ts`                                      | Local Kokoro voice generation                                         |
 | `worker/scripts/showcase-edit.ts`                                         | Intro, URL typing, credits pause, closing, timeline retiming          |
 | `worker/scripts/showcase-artwork.ts`, `web/public/favicon.svg`            | Matching opening/closing branding                                     |
@@ -206,30 +206,27 @@ not just JPEGs. Edit the blog source asset directory, never its generated mirror
 ## Compose the video and delivery copy
 
 Follow [music and beat timing](showcase.md#music-and-beat-timing) for the exact
-tracked excerpt and existing voice configuration. The published take uses the
-provided Flavour Trip excerpt beginning at 33.04 seconds, 118 BPM, and Bella.
-New narration uses Heart at its original pitch/speed, with at most 6 dB music
-ducking. The refreshed Ocean/Heart walkthrough, captions, transcript, and poster
-remain local pending music publication permission. The public video set remains
-unchanged; the refreshed screenshots can be published independently.
+tracked excerpt and voice configuration. The walkthrough uses the Flavour Trip
+excerpt beginning at 33.04 seconds, at 118 BPM, with Heart narration and at most
+6 dB of music ducking. Publish the video, captions, transcript, and poster together.
 The two-minute Flavour Trip excerpt is retained in
-`tools/showcase/assets/flavour-trip-brunch-excerpt.m4a`, including roughly 23 seconds
-beyond the current edit; a clone includes it. The full recording stays untracked.
+`tools/showcase/assets/flavour-trip-brunch-excerpt.m4a`; a clone includes it. The
+full recording stays untracked. End the music at 96 seconds to avoid the vocals.
 Do not trim the excerpt again or silently substitute a different song or voice.
 
 From the Console root, with paths to the explicitly chosen take:
 
 ```sh
-bun run showcase:compose artifacts/showcase/<take>/frames.json artifacts/showcase/<take>/timing.json artifacts/showcase/<take>/master.mp4 tools/showcase/assets/flavour-trip-brunch-excerpt.m4a 118
+bun run showcase:compose artifacts/showcase/<take>/frames.json artifacts/showcase/<take>/timing.json artifacts/showcase/<take>/master.mp4 tools/showcase/assets/flavour-trip-brunch-excerpt.m4a 118 96
 ```
 
 The composer creates the master, edited SRT/timing, and closing PNG/SVG. It uses
 the exact current narration and rejects stale clips. The source grid is 125 BPM;
 composition retimes footage, voice, and captions together to the music BPM. Do not
 feed the edited timing back into composition or add the intro/credits pause twice.
-The current finished story is about 97 seconds. The opening logo is frame one,
-the greeting accompanies URL typing after a short hold, and the final line appears
-with the matching closing card and website address.
+The opening logo is frame one. An arrow draws attention to the URL typing during
+the greeting, and the invitation to tour the Console finishes before sign-in
+appears. The final line appears with the closing logo and website address.
 
 Create a separate small delivery MP4; retain the master. The focused-onboarding
 1080p delivery uses two-pass encoding at 1750 kbit/s video. These commands convert

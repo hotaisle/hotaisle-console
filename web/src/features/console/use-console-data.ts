@@ -51,7 +51,7 @@ export function useConsoleData(h: string, notify: boolean) {
 			retry: false,
 		})),
 	});
-	const { states } = power;
+	const { initialStatePending, states } = power;
 
 	useEffect(() => {
 		const machines = vms.data;
@@ -104,6 +104,7 @@ export function useConsoleData(h: string, notify: boolean) {
 		balance,
 		guessHost,
 		history,
+		initialStatePending,
 		keys,
 		launchedNow,
 		list,
@@ -130,5 +131,10 @@ function combineStates(
 			states[result.data.id] = result.data;
 		}
 	}
-	return { error: results.find((result) => result.error)?.error, states };
+	return {
+		initialStatePending: results.map(
+			(result) => result.isPending && result.errorUpdatedAt === 0
+		),
+		states,
+	};
 }

@@ -1,5 +1,5 @@
 import { useMutation } from "@tanstack/react-query";
-import { useCallback, useEffect, useId, useRef } from "react";
+import { useCallback, useId, useLayoutEffect, useRef } from "react";
 import { machineAddress } from "../../../../shared/machine-identity";
 import { FormError } from "../../components/forms/form-error";
 import { HoldButton } from "../../components/ui/hold-button";
@@ -15,11 +15,11 @@ export function PowerActionConfirmation({
 	context: TripContext;
 	operation: PowerOperation;
 }) {
-	const cancel = useRef<HTMLButtonElement>(null);
+	const heading = useRef<HTMLHeadingElement>(null);
 	const titleId = useId();
 	const close = useCallback(() => context.setPanel(null), [context.setPanel]);
-	useEffect(() => {
-		cancel.current?.focus();
+	useLayoutEffect(() => {
+		heading.current?.focus({ preventScroll: true });
 	}, []);
 	const action = useMutation({
 		mutationFn: async () => {
@@ -49,13 +49,18 @@ export function PowerActionConfirmation({
 	const confirm = useCallback(() => action.mutate(), [action.mutate]);
 	const dismissError = useCallback(() => {
 		action.reset();
-		cancel.current?.focus();
+		heading.current?.focus({ preventScroll: true });
 	}, [action.reset]);
 	return (
 		<section aria-labelledby={titleId} className="sheet">
-			<p className="sheet-t" id={titleId}>
+			<h3
+				className="sheet-t overlay-title"
+				id={titleId}
+				ref={heading}
+				tabIndex={-1}
+			>
 				{operation.label}?
-			</p>
+			</h3>
 			<p className="muted small">{operation.warning}</p>
 			<FormError message={action.error?.message} onDismiss={dismissError} />
 			<HoldButton
@@ -69,7 +74,6 @@ export function PowerActionConfirmation({
 				className="btn-text sheet-x"
 				disabled={action.isPending}
 				onClick={close}
-				ref={cancel}
 				type="button"
 			>
 				Cancel

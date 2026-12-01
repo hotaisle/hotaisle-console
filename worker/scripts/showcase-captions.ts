@@ -4,15 +4,68 @@ import type { Clip } from "../../web/dev/showcase/narration";
 import {
 	CAPTION_ENTER_SECONDS,
 	CAPTION_EXIT_SECONDS,
-	captionColors,
-	captionHeading,
+	captionColor,
 	captionLayout,
 	captionMotion,
+	isBrandCaption,
 	THEME_BLEND_SECONDS,
 } from "../../web/dev/showcase/presentation";
 import type { Cue } from "../../web/dev/showcase/runner";
-import type { CanvasTools } from "./showcase-canvas";
+import type { CanvasContext, CanvasTools } from "./showcase-canvas";
+import { INTRO_CUES } from "./showcase-edit";
 import { loadShowcaseTool } from "./showcase-tools";
+
+function drawLines(
+	context: CanvasContext,
+	text: string,
+	x: number,
+	y: number,
+	lineHeight: number,
+	maxWidth: number
+) {
+	let line = "";
+	let baseline = y + lineHeight * 0.8;
+	for (const word of text.split(" ")) {
+		const next = line ? `${line} ${word}` : word;
+		if (line && context.measureText(next).width > maxWidth) {
+			context.fillText(line, x, baseline);
+			baseline += lineHeight;
+			line = word;
+		} else {
+			line = next;
+		}
+	}
+	context.fillText(line, x, baseline);
+}
+
+function captionStyle(id: string, width: number, color: string) {
+	const scale = width / 1920;
+	if (INTRO_CUES.some((cue) => cue.id === id)) {
+		return {
+			layout: { width: 0.86, x: 0.5, y: 0.44 },
+			align: "center" as const,
+			font: `700 ${72 * scale}px Arial`,
+			lineHeight: 88 * scale,
+			color,
+		};
+	}
+	if (isBrandCaption(id)) {
+		return {
+			layout: { width: 0.8, x: 0.5, y: 0.84 },
+			align: "center" as const,
+			font: `${32 * scale}px Arial`,
+			lineHeight: 40 * scale,
+			color: "rgb(185 184 176)",
+		};
+	}
+	return {
+		layout: captionLayout(id),
+		align: "left" as const,
+		font: `600 ${width * 0.02}px Arial`,
+		lineHeight: width * 0.024,
+		color,
+	};
+}
 
 export function spokenCaptions(cues: Cue[], clips: Record<string, Clip>) {
 	return cues.map((cue, index) => ({
@@ -42,56 +95,21 @@ export async function captionTrack(
 	const render = (cue: Cue | undefined, time: number, name: string) => {
 		const canvas = createCanvas(width, height);
 		const context = canvas.getContext("2d");
-		const heading = cue && captionHeading(cue.id);
 		if (cue) {
 			const motion = captionMotion(time, cue.start, cue.end);
-			const colors = captionColors(
-				time,
-				heading ? lightAt : Number.POSITIVE_INFINITY
+			const { layout, align, font, lineHeight, color } = captionStyle(
+				cue.id,
+				width,
+				captionColor(time, lightAt)
 			);
-			const layout = heading
-				? captionLayout(cue.id)
-				: { width: 0.8, x: 0.5, y: 0.84 };
 			const x = width * layout.x;
-			let y = height * layout.y + motion.offset * scale;
+			const y = height * layout.y + motion.offset * scale;
 			context.globalAlpha = motion.opacity;
 			context.textBaseline = "alphabetic";
-			context.textAlign = heading ? "left" : "center";
-			const lines = (
-				text: string,
-				font: string,
-				color: string,
-				lineHeight: number
-			) => {
-				context.font = font;
-				context.fillStyle = color;
-				let line = "";
-				for (const word of text.split(" ")) {
-					const next = line ? `${line} ${word}` : word;
-					if (line && context.measureText(next).width > width * layout.width) {
-						context.fillText(line, x, y + lineHeight * 0.8);
-						y += lineHeight;
-						line = word;
-					} else {
-						line = next;
-					}
-				}
-				context.fillText(line, x, y + lineHeight * 0.8);
-				y += lineHeight;
-			};
-			if (heading) {
-				lines(heading, `600 ${52 * scale}px Arial`, colors.title, 58 * scale);
-				y += 16 * scale;
-			}
-			const body = heading
-				? { lineHeight: 36, size: 24 }
-				: { lineHeight: 40, size: 32 };
-			lines(
-				cue.text,
-				`${body.size * scale}px Arial`,
-				colors.body,
-				body.lineHeight * scale
-			);
+			context.textAlign = align;
+			context.font = font;
+			context.fillStyle = color;
+			drawLines(context, cue.text, x, y, lineHeight, width * layout.width);
 		}
 		const path = join(directory, `${name}.png`);
 		writeFileSync(path, canvas.toBuffer("image/png"));
@@ -99,15 +117,15 @@ export async function captionTrack(
 	};
 	const initial = render(undefined, 0, "caption-blank");
 	const entries = [{ path: initial, time: 0 }];
+	const themeSwitchAt = lightAt + THEME_BLEND_SECONDS / 2;
 	for (const [index, cue] of cues.entries()) {
 		const times = new Set([cue.start, cue.start + CAPTION_ENTER_SECONDS]);
+		if (themeSwitchAt > cue.start && themeSwitchAt < cue.end) {
+			times.add(themeSwitchAt);
+		}
 		for (let frame = 0; frame <= 10; frame += 1) {
 			times.add(cue.start + (frame / 10) * CAPTION_ENTER_SECONDS);
 			times.add(cue.end - (frame / 10) * CAPTION_EXIT_SECONDS);
-			const themeTime = lightAt + (frame / 10) * THEME_BLEND_SECONDS;
-			if (themeTime > cue.start && themeTime < cue.end) {
-				times.add(themeTime);
-			}
 		}
 		for (const [frame, time] of [...times].sort((a, b) => a - b).entries()) {
 			if (time < cue.start || time > cue.end) {

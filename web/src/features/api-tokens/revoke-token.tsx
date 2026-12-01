@@ -1,5 +1,5 @@
 import { useMutation } from "@tanstack/react-query";
-import { useCallback, useRef } from "react";
+import { useCallback } from "react";
 import { FormError } from "../../components/forms/form-error";
 import { ButtonLabels } from "../../components/ui/button-labels";
 import { Modal } from "../../components/ui/modal";
@@ -17,7 +17,6 @@ export function RevokeToken({
 	onClose: () => void;
 	onRevoked: (prefix: string) => Promise<void>;
 }) {
-	const keep = useRef<HTMLButtonElement>(null);
 	const success = useCallback(
 		() => onRevoked(token.prefix),
 		[onRevoked, token.prefix]
@@ -30,7 +29,6 @@ export function RevokeToken({
 	return (
 		<Modal
 			busy={revoke.isPending}
-			initialFocus={keep}
 			onClose={onClose}
 			showClose={false}
 			title="Revoke API token?"
@@ -47,12 +45,7 @@ export function RevokeToken({
 			) : null}
 			{revoke.error ? <FormError message={revoke.error.message} /> : null}
 			<form className="modal-actions" method="dialog">
-				<button
-					className="btn"
-					disabled={revoke.isPending}
-					ref={keep}
-					type="submit"
-				>
+				<button className="btn" disabled={revoke.isPending} type="submit">
 					Keep token
 				</button>
 				<button

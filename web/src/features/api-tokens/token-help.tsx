@@ -9,7 +9,7 @@ export function TokenHelp() {
 	const toggle = useCallback(() => setOpen((value) => !value), []);
 	const close = useCallback(() => {
 		setOpen(false);
-		anchor.current?.focus();
+		anchor.current?.focus({ preventScroll: true });
 	}, []);
 	return (
 		<>

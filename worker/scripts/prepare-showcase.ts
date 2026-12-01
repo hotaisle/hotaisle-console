@@ -9,12 +9,12 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import type { Scene } from "../../web/dev/showcase/storyboard";
 import {
 	SHOWCASE_SECONDS,
 	STORYBOARD,
-	WELCOME,
 } from "../../web/dev/showcase/storyboard";
-import { INTRO_SECONDS, WELCOME_START_SECONDS } from "./showcase-edit";
+import { INTRO_CUES } from "./showcase-edit";
 import { loadShowcaseTool } from "./showcase-tools";
 
 interface SpeechEngine {
@@ -66,13 +66,24 @@ try {
 			src: string;
 			text: string;
 			voice: string;
+			voiceFilter?: string;
+			voiceText?: string;
 		}
 	> = {};
 	const cached: typeof clips = existsSync(destination)
 		? (await import(destination)).default
 		: {};
-	const scenes = [
-		{ ...WELCOME, available: INTRO_SECONDS - WELCOME_START_SECONDS },
+	const scenes: (Pick<
+		Scene,
+		"id" | "narration" | "voiceFilter" | "voiceText"
+	> & {
+		available: number;
+	})[] = [
+		...INTRO_CUES.map((cue) => ({
+			available: cue.end - cue.start,
+			id: cue.id,
+			narration: cue.text,
+		})),
 		...STORYBOARD.map((scene, index) => ({
 			...scene,
 			available:
@@ -88,6 +99,8 @@ try {
 			saved?.text === scene.narration &&
 			saved.model === MODEL &&
 			saved.voice === VOICE &&
+			saved.voiceFilter === scene.voiceFilter &&
+			saved.voiceText === scene.voiceText &&
 			saved.duration > 0 &&
 			saved.duration <= scene.available
 		) {
@@ -97,8 +110,8 @@ try {
 		}
 		const source = join(temporary, `${scene.id}.wav`);
 		const output = join(temporary, `${scene.id}.mp3`);
-		// Expand only acronym pronunciation; captions retain the canonical spelling.
-		const spokenText = scene.narration
+		// Keep speech-only punctuation and pronunciations out of the captions.
+		const spokenText = (scene.voiceText ?? scene.narration)
 			.replaceAll("MI300X", "M I three hundred X")
 			.replaceAll("vLLM", "V L L M");
 		const audio = await engine.generate(spokenText, {
@@ -113,6 +126,7 @@ try {
 			"-y",
 			"-i",
 			source,
+			...(scene.voiceFilter ? ["-af", scene.voiceFilter] : []),
 			"-codec:a",
 			"libmp3lame",
 			"-b:a",
@@ -143,6 +157,8 @@ try {
 			src: `data:audio/mpeg;base64,${readFileSync(output).toString("base64")}`,
 			text: scene.narration,
 			voice: VOICE,
+			voiceFilter: scene.voiceFilter,
+			voiceText: scene.voiceText,
 		};
 		console.info(`Prepared ${scene.id}: ${duration.toFixed(2)}s`);
 	}, Promise.resolve());

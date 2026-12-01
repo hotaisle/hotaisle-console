@@ -24,10 +24,12 @@ export function Stage({
 	state,
 	hold,
 	entrance,
+	showInspector,
 }: {
 	state: StageState;
 	hold: Signal<number>;
 	entrance: boolean;
+	showInspector: boolean;
 }) {
 	const fans = useFanMotion();
 	const box = useRef<HTMLDivElement>(null);
@@ -175,7 +177,7 @@ export function Stage({
 	}, [measurementKey]);
 	// Measure the visible card before the animation controller places the GPU tags.
 	useLayoutEffect(() => {
-		if (compact) {
+		if (compact || !showInspector) {
 			inspBox.current = null;
 			return;
 		}
@@ -200,7 +202,7 @@ export function Stage({
 			ro.disconnect();
 			inspBox.current = null;
 		};
-	}, [compact]);
+	}, [compact, showInspector]);
 	const live = useRef({
 		fanMotion: fans.moving,
 		lay,
@@ -365,7 +367,11 @@ export function Stage({
 						/>
 					</>
 				)}
-				<div className="inspector" ref={insp}>
+				<div
+					aria-hidden={!showInspector || undefined}
+					className="inspector"
+					ref={insp}
+				>
 					<div className="insp-in" ref={inspIn}>
 						<SvgMarkup
 							aria-hidden="true"
@@ -374,10 +380,14 @@ export function Stage({
 							markup={chipSvg}
 							viewBox="0 0 260 112"
 						/>
-						{state.preview === undefined || state.spec.length === 0 ? (
-							<p className="spec-t">{state.specTitle}</p>
+						{showInspector ? (
+							<>
+								{(state.preview === undefined || state.spec.length === 0) && (
+									<p className="spec-t">{state.specTitle}</p>
+								)}
+								<MachineSpecs specs={state.spec} />
+							</>
 						) : null}
-						<MachineSpecs specs={state.spec} />
 					</div>
 				</div>
 				<div className="tags">
@@ -404,7 +414,7 @@ export function Stage({
 				</button>
 				<StageCaption text={hover || state.readout} />
 			</div>
-			{state.spec.length > 0 && (
+			{showInspector && state.spec.length > 0 && (
 				<StageSpecs specs={state.spec} title={state.specTitle} />
 			)}
 		</section>

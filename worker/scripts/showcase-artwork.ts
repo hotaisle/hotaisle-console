@@ -4,8 +4,10 @@ import type { CanvasTools } from "./showcase-canvas";
 import type { Frame } from "./showcase-edit";
 import {
 	BRAND_HOLD_SECONDS,
-	BROWSER_INTRO_SECONDS,
+	BROWSER_REVEAL_SECONDS,
 	CONSOLE_URL,
+	INTRO_CUES,
+	INTRO_SECONDS,
 } from "./showcase-edit";
 import { loadShowcaseTool } from "./showcase-tools";
 
@@ -54,7 +56,7 @@ export async function showcaseArtwork(
 		`<svg x="${left}" y="392" width="108" height="108" `
 	);
 	const closingSVG = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 1920 1080">
-<title>Hot Aisle Console — enterprise compute at your fingertips</title>
+<title>Hot Aisle Console closing card</title>
 <rect width="1920" height="1080" fill="#11110f"/>
 ${logo}
 <text x="${left + 138}" y="472" font-family="Arial, sans-serif" font-size="78" font-weight="600" fill="#eeeee8">Hot Aisle</text>
@@ -79,15 +81,23 @@ ${logo}
 	};
 	// A fully visible logo card is the very first encoded frame and poster.
 	const opening = frame("opening-brand", 0);
+	const arrow = await loadImage(
+		Buffer.from(
+			'<svg xmlns="http://www.w3.org/2000/svg" width="152" height="124" viewBox="0 0 152 124"><path d="M139 107C110 98 74 82 29 25M31 62 24 18l45 8" fill="none" stroke="#f79055" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+		)
+	);
+	const typingStart = INTRO_CUES[0].start - BRAND_HOLD_SECONDS;
+	const typingEnd = INTRO_CUES[1].start - BRAND_HOLD_SECONDS;
+	const revealAt = BROWSER_REVEAL_SECONDS - BRAND_HOLD_SECONDS;
 	const address = "console.hotaisle.app";
 	// A browser-title animation is composited locally; it never navigates to a
 	// real account or records another browser/profile's tabs or address history.
 	const intro = Array.from(
-		{ length: Math.round(BROWSER_INTRO_SECONDS * 30) },
+		{ length: Math.round((INTRO_SECONDS - BRAND_HOLD_SECONDS) * 30) },
 		(_, i) => {
 			const t = i / 30;
-			const loaded = t >= 2.88;
-			const reveal = Math.min(1, Math.max(0, (t - 3.12) / 0.64));
+			const loaded = t >= revealAt;
+			const reveal = Math.min(1, Math.max(0, (t - revealAt) / 0.64));
 			const eased = reveal * reveal * (3 - 2 * reveal);
 			const toolbar = 140 * (1 - eased);
 			context.globalAlpha = 1;
@@ -120,7 +130,13 @@ ${logo}
 			context.drawImage(search, 204, toolbar - 51, 28, 28);
 			const count = Math.min(
 				address.length,
-				Math.max(0, Math.floor(((t - 0.48) / 1.92) * address.length))
+				Math.max(
+					0,
+					Math.floor(
+						((t - typingStart) / (typingEnd - typingStart - 0.24)) *
+							address.length
+					)
+				)
 			);
 			const typed = address.slice(0, count);
 			context.fillStyle = "#f1f2f4";
@@ -134,6 +150,15 @@ ${logo}
 				);
 			}
 			context.drawImage(menu, 1860, toolbar - 51, 28, 28);
+			if (t > typingStart && t < typingEnd) {
+				context.globalAlpha = Math.min(
+					1,
+					(t - typingStart) / 0.2,
+					(typingEnd - t) / 0.32
+				);
+				context.drawImage(arrow, 323, 140, 152, 124);
+				context.globalAlpha = 1;
+			}
 			if (t < 0.48) {
 				context.globalAlpha = 1 - t / 0.48;
 				context.drawImage(closing, 0, 0, 1920, 1080);

@@ -11,14 +11,18 @@ import userEvent from "@testing-library/user-event";
 import { useCallback } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { machineKey } from "../../../../shared/machine-identity";
+import { autoRebillStatus } from "../../../test/fixtures/auto-rebill";
 import { TestProvider, testClient } from "../../../test/render";
 import { validateSearch } from "../../app/route-state";
 import { ToastHost } from "../../components/ui/toast";
-import type { Ended, VM as Machine, Team } from "../../lib/api";
+import type { Ended, VM as Machine, Team, VMState } from "../../lib/api";
 import { api } from "../../lib/api";
 import { historyVault } from "../../lib/history-vault";
+import { Stage } from "../stage/stage";
+import { ConsolePanel } from "./console-panel";
 import { useConsole } from "./use-console";
 
+const TOP_UP_ON_STRIPE = /Top-up on Stripe/u;
 const TEAM: Team = {
 	effective_roles: ["owner"],
 	handle: "lab",
@@ -45,7 +49,13 @@ const ENDED: Ended = {
 };
 const noop = () => undefined;
 let machines: Machine[];
-function Probe() {
+function Probe({
+	showPanel,
+	showStage,
+}: {
+	showPanel?: boolean;
+	showStage?: boolean;
+}) {
 	useRouterState();
 	const c = useConsole({
 		onTeam: noop,
@@ -100,17 +110,34 @@ function Probe() {
 			<button onClick={launchVM} type="button">
 				Launch VM
 			</button>
+			{showPanel ? <ConsolePanel context={c} /> : null}
+			{showStage ? (
+				<Stage
+					entrance={c.entering}
+					hold={c.hold}
+					showInspector={!c.inspectorPending}
+					state={c.stage}
+				/>
+			) : null}
 		</main>
 	);
 }
-async function open(path: string) {
-	const root = createRootRoute({ component: Probe, validateSearch });
+async function open(
+	path: string,
+	presentation: { showPanel?: boolean; showStage?: boolean } = {}
+) {
+	const root = createRootRoute({
+		component: () => <Probe {...presentation} />,
+		validateSearch,
+	});
 	const paths = [
 		"/teams/$team/machines",
 		"/teams/$team/machines/$machine",
 		"/teams/$team/machines/$kind/$machine",
 		"/teams/$team/history/$run",
 		"/teams/$team/history/$kind/$run",
+		"/teams/$team/credits",
+		"/teams/$team/launch",
 	] as const;
 	const routeTree = root.addChildren(
 		paths.map((routePath) =>
@@ -134,9 +161,11 @@ async function open(path: string) {
 		</TestProvider>
 	);
 	await router.load();
-	await waitFor(() =>
-		expect(screen.getByTestId("list")).not.toBeEmptyDOMElement()
-	);
+	if (!presentation.showPanel) {
+		await waitFor(() =>
+			expect(screen.getByTestId("list")).not.toBeEmptyDOMElement()
+		);
+	}
 	return { ...rendered, history, router };
 }
 beforeEach(() => {
@@ -159,6 +188,88 @@ beforeEach(() => {
 			(item) => machineKey("lab", item) !== machineKey("lab", vm)
 		);
 		return Promise.resolve();
+	});
+});
+
+describe("one-time checkout cancellation", () => {
+	beforeEach(() => {
+		vi.spyOn(window, "open").mockReturnValue(null);
+		vi.spyOn(api, "autoRebill").mockResolvedValue(autoRebillStatus());
+		vi.spyOn(api, "buyCredits").mockResolvedValue({
+			checkout_url: "https://checkout.stripe.com/test",
+			expires_at: "2030-01-01",
+		});
+	});
+
+	it("returns to the rent screen with the original selections while balance refreshes", async () => {
+		machines = [];
+		const path = "/teams/lab/machines?gpus=8&image=vllm";
+		const { history } = await open(path, { showPanel: true });
+		const user = userEvent.setup();
+		await user.click(
+			await screen.findByRole("button", { name: "Add credits" })
+		);
+		await user.click(
+			await screen.findByRole("button", { name: TOP_UP_ON_STRIPE })
+		);
+		await screen.findByRole("link", { name: "Open Stripe checkout" });
+		vi.mocked(api.balance).mockReturnValueOnce(new Promise(() => undefined));
+
+		await user.click(screen.getByRole("button", { name: "Cancel" }));
+		expect(
+			await screen.findByRole("heading", { name: "Rent MI300x compute" })
+		).toBeVisible();
+		expect(history.location.href).toBe(path);
+	});
+
+	it("opens the launch picker rather than the machine list from a direct credits link", async () => {
+		const { history } = await open("/teams/lab/credits", { showPanel: true });
+		const user = userEvent.setup();
+		await user.click(
+			await screen.findByRole("button", { name: TOP_UP_ON_STRIPE })
+		);
+		await screen.findByRole("link", { name: "Open Stripe checkout" });
+
+		await user.click(screen.getByRole("button", { name: "Cancel" }));
+		expect(
+			await screen.findByRole("region", { name: "Launch a machine" })
+		).toBeVisible();
+		expect(history.location.pathname).toBe("/teams/lab/launch");
+	});
+});
+
+describe("initial machine specifications", () => {
+	it("waits for the selected VM's host without waiting for other machines", async () => {
+		vi.stubGlobal(
+			"ResizeObserver",
+			class {
+				disconnect = vi.fn();
+				observe = vi.fn();
+			}
+		);
+		let resolveVMState: (state: VMState) => void = noop;
+		const vmState = new Promise<VMState>((resolve) => {
+			resolveVMState = resolve;
+		});
+		const metalState = new Promise<VMState>(() => {
+			// The other machine's status stays in flight.
+		});
+		vi.mocked(api.vmState).mockImplementation((_team, vm) =>
+			vm.metal ? metalState : vmState
+		);
+		await open("/teams/lab/machines/virtual_machines/vm-instance", {
+			showStage: true,
+		});
+		expect(
+			screen.queryByText("Server being assigned", { selector: ".spec-t" })
+		).not.toBeInTheDocument();
+		expect(screen.queryByText("Specifications")).not.toBeInTheDocument();
+
+		resolveVMState({ host: "vm-host", state: "running" });
+		expect(await screen.findByText("Specifications")).toBeInTheDocument();
+		expect(
+			screen.getByText("vm-host", { selector: ".spec-t" })
+		).toBeInTheDocument();
 	});
 });
 describe("composite machine identity in the console", () => {

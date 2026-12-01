@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useLayoutEffect, useRef } from "react";
 import { HoldButton } from "../../components/ui/hold-button";
 import { KeyboardScope } from "../../components/ui/keyboard-scope";
 import { useShortcut } from "../../hooks/use-shortcut";
@@ -23,7 +23,7 @@ export function TripConfirmation({ context }: { context: TripContext }) {
 }
 
 function EndOrRebuildConfirmation({ context }: { context: TripContext }) {
-	const cancel = useRef<HTMLButtonElement>(null);
+	const heading = useRef<HTMLHeadingElement>(null);
 	const {
 		team,
 		vm,
@@ -51,8 +51,12 @@ function EndOrRebuildConfirmation({ context }: { context: TripContext }) {
 		);
 	}, [setPanel, act, team, vm]);
 	const handleOnClick = useCallback(() => setPanel(null), [setPanel]);
-	useEffect(() => {
-		cancel.current?.focus({ preventScroll: true });
+	const rebuildTitle = vm.metal
+		? "Reinstall the operating system?"
+		: "Rebuild from a fresh image?";
+	const title = panel === "end" ? `End ${vm.name}?` : rebuildTitle;
+	useLayoutEffect(() => {
+		heading.current?.focus({ preventScroll: true });
 	}, []);
 	useShortcut("Escape", handleOnClick, {
 		enabled: !busy,
@@ -81,9 +85,11 @@ function EndOrRebuildConfirmation({ context }: { context: TripContext }) {
 					key={typeof panel === "string" ? panel : undefined}
 					open
 				>
+					<h3 className="sheet-t overlay-title" ref={heading} tabIndex={-1}>
+						{title}
+					</h3>
 					{panel === "end" && (
 						<>
-							<p className="sheet-t">End {vm.name}?</p>
 							<p className="muted small">{resolveValue()}</p>
 							<HoldButton
 								busy={busy === "End"}
@@ -96,11 +102,6 @@ function EndOrRebuildConfirmation({ context }: { context: TripContext }) {
 					)}
 					{panel === "rebuild" && (
 						<>
-							<p className="sheet-t">
-								{vm.metal
-									? "Reinstall the operating system?"
-									: "Rebuild from a fresh image?"}
-							</p>
 							<p className="muted small">
 								Everything on its {vm.metal ? "disks" : "disk"} is deleted. You
 								keep the {vm.metal ? "server" : "machine"} and its address.
@@ -118,7 +119,6 @@ function EndOrRebuildConfirmation({ context }: { context: TripContext }) {
 						className="btn-text sheet-x"
 						disabled={!!busy}
 						onClick={handleOnClick}
-						ref={cancel}
 						type="button"
 					>
 						{panel === "end" ? "Keep it running" : "Cancel"}

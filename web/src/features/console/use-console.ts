@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { machineKey } from "../../../../shared/machine-identity";
 import { isPresent } from "../../../../shared/present";
-import { useShortcut } from "../../hooks/use-shortcut";
 import type { Ended, Status, Team, VM } from "../../lib/api";
 import { usePrefs } from "../../lib/prefs";
 import { signal } from "../../lib/signal";
@@ -37,6 +36,7 @@ export function useConsole({
 		rememberEnd,
 		history,
 		states,
+		initialStatePending,
 		launchedNow,
 		setLaunchedNow,
 		receipts,
@@ -48,12 +48,19 @@ export function useConsole({
 		list,
 	} = useConsoleData(h, prefs.notify);
 
-	const { stack, view, go, push, back, focusMachine, focus, runName, legacy } =
-		useNavigation(h);
-	useShortcut("Escape", back, {
-		enabled: view !== "home",
-		meta: { name: "Go back" },
-	});
+	const {
+		back,
+		backView,
+		editingAutopay,
+		focus,
+		focusMachine,
+		go,
+		legacy,
+		push,
+		runName,
+		stack,
+		view,
+	} = useNavigation(h);
 	const { focused, focusedReceipt, focusedKey, run, runError, selectionError } =
 		useMachineSelection(
 			h,
@@ -178,7 +185,16 @@ export function useConsole({
 		[guessHost]
 	);
 	const viewingRun = view === "run";
-	const orderContext = !viewingRun && (rootIsOrder || stack.includes("order"));
+	const launching = stack.includes("order");
+	const listPending = vms.data === undefined && !vms.error;
+	const orderContext =
+		!viewingRun && (launching || (!listPending && rootIsOrder));
+	// Query results follow list order. Wait only for the selected machine's first status.
+	const inspectorPending =
+		!(viewingRun || launching) &&
+		(listPending ||
+			(focused !== undefined &&
+				initialStatePending[list.indexOf(focused)] === true));
 	const stage = buildStage({
 		focused,
 		focusedReceipt,
@@ -219,8 +235,10 @@ export function useConsole({
 	return {
 		b,
 		back,
+		backView,
 		balance,
 		dismiss,
+		editingAutopay,
 		entering,
 		focused,
 		focusedKey,
@@ -229,6 +247,7 @@ export function useConsole({
 		h,
 		history,
 		hold,
+		inspectorPending,
 		keys,
 		launchedNow,
 		list,

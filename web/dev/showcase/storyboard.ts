@@ -19,13 +19,13 @@ export interface Scene {
 	id: string;
 	narration: string;
 	seconds?: number;
+	/** Optional FFmpeg filter for the generated voice clip, not the caption. */
+	voiceFilter?: string;
+	/** Optional speech-engine wording or punctuation; never shown in captions. */
+	voiceText?: string;
 }
-export const SHOWCASE_SECONDS = 81.6;
+export const SHOWCASE_SECONDS = 83.04;
 export const SHOWCASE_GRID = { bpm: 125, offset: 0.06 };
-export const WELCOME = {
-	id: "welcome",
-	narration: "Hello and welcome to Hot Aisle Console.",
-};
 
 const TEAMMATE =
 	'.team-member-card:has(a[href="mailto:riley%40example.invalid"])';
@@ -39,19 +39,23 @@ export const STORYBOARD: Scene[] = [
 				selector: 'input[type="email"]',
 				value: "preview@example.invalid",
 			},
-			{ kind: "click", selector: "button", text: "Email me a link" },
 		],
 		at: 0,
 		focus: { selector: ".auth-content" },
 		id: "sign-in",
 		narration: "Sign in with your email.",
+		voiceFilter: "atrim=end=1.52",
 	},
 	{
-		actions: [{ kind: "wait", selector: "h1", text: "Check your email" }],
 		approve: true,
-		at: 4.8,
+		at: 1.92,
+		enter: [
+			{ kind: "click", selector: "button", text: "Email me a link" },
+			{ kind: "wait", selector: "h1", text: "Check your email" },
+		],
 		id: "approve",
-		narration: "Approve the link in your browser.",
+		narration: "Open the email and approve the link in your browser.",
+		voiceFilter: "atrim=start=0.27:end=3.2,asetpts=PTS-STARTPTS,atempo=0.94",
 	},
 	{
 		actions: [
@@ -63,57 +67,51 @@ export const STORYBOARD: Scene[] = [
 				selector: '.team-form button[type="submit"]',
 			},
 		],
-		at: 8.64,
+		at: 7.2,
 		id: "create-team",
 		narration: "Create your team. Keep its compute and members together.",
 	},
 	{
 		actions: [{ kind: "click", selector: ".top a", text: "Add credits" }],
-		at: 13.44,
+		at: 12,
 		id: "funds",
 		narration: "Add credits whenever you need them.",
 	},
 	{
 		actions: [
-			{ kind: "click", selector: ".auto-rebill > summary" },
-			{
-				kind: "click",
-				selector: ".auto-rebill button",
-				text: "Set up automatic rebill",
-			},
-			{ kind: "wait", selector: ".rebill-form" },
+			{ kind: "click", selector: '.autopay-toggle input[role="switch"]' },
+			{ kind: "wait", selector: ".autopay-fields" },
 			{
 				after: 6.3,
 				kind: "click",
-				selector: ".rebill-form button",
-				text: "Cancel",
+				selector: '.autopay-toggle input[role="switch"]',
 			},
 			{ after: 7.2, kind: "click", selector: 'button[title="Back (Esc)"]' },
 		],
-		at: 19.2,
+		at: 17.76,
 		id: "auto-rebill",
 		narration:
-			"Set up automatic rebill with a balance trigger, a top-up amount, and a monthly cap.",
+			"Enable autopay right in checkout with a balance trigger, top-up amount, and monthly cap.",
 	},
 	{
 		actions: [
 			{ kind: "click", selector: "label.opt", text: "2× MI300X" },
 			{ kind: "select", selector: 'select[name="image"]', value: "vllm" },
 		],
-		at: 27.84,
+		at: 26.4,
 		focus: { selector: ".options" },
 		id: "image",
 		narration: "Pick two MI300X GPUs and the vLLM image.",
 	},
 	{
 		actions: [{ kind: "hold", selector: "#launch" }],
-		at: 33.6,
+		at: 32.16,
 		id: "launch",
 		narration: "Hold to launch. Status updates automatically.",
 	},
 	{
 		actions: [{ kind: "wait", selector: ".connection .ssh" }],
-		at: 38.4,
+		at: 36.96,
 		id: "ready",
 		narration: "Connect over SSH. Follow running time and cost.",
 	},
@@ -122,18 +120,18 @@ export const STORYBOARD: Scene[] = [
 			{ kind: "click", selector: ".card-foot button", text: "End" },
 			{ kind: "hold", selector: ".sheet .hold" },
 		],
-		at: 43.2,
+		at: 41.76,
 		id: "end",
 		narration: "Hold to release it and stop billing.",
 	},
 	{
 		actions: [
 			{ kind: "click", selector: "a.history-link" },
-			{ kind: "click", selector: "a.history-run" },
+			{ after: 2.6, kind: "click", selector: "a.history-run" },
 		],
-		at: 47.04,
+		at: 45.6,
 		id: "history",
-		narration: "Review the run in machine history.",
+		narration: "Review recent runs in machine history.",
 	},
 	{
 		actions: [
@@ -216,6 +214,10 @@ export const STORYBOARD: Scene[] = [
 	{
 		at: 76.8,
 		id: "finish",
-		narration: "Hot Aisle Console, enterprise compute at your fingertips.",
+		narration:
+			"AI builders, we brought bigger GPUs. You bring your biggest ideas.",
+		// Quotation marks cue Heart to stress “You” without stretching the vowel.
+		voiceText:
+			'AI builders, we brought bigger GPUs. "You" bring your biggest ideas.',
 	},
 ];

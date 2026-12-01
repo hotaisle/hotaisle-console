@@ -90,7 +90,6 @@ export async function act(
 		element.dispatchEvent(new Event("change", { bubbles: true }));
 	} else if (action.kind === "hold") {
 		press?.(true);
-		element.focus({ preventScroll: true });
 		element.dispatchEvent(
 			new KeyboardEvent("keydown", {
 				bubbles: true,

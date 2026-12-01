@@ -1,12 +1,19 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { api } from "./api";
-import { dollarCents, rebillSettings, rebillValidation } from "./auto-rebill";
+import {
+	creditPurchaseError,
+	dollarCents,
+	formatDollarInput,
+	rebillSettings,
+	rebillValidation,
+} from "./auto-rebill";
 
 afterEach(() => vi.unstubAllGlobals());
 describe("automatic rebill amounts", () => {
 	it.each([
 		["0.29", 29],
 		["25", 2500],
+		["25.", 2500],
 		["999999.99", 99_999_999],
 	])("converts %s exactly into cents", (dollars, cents) =>
 		expect(dollarCents(dollars)).toBe(cents)
@@ -15,6 +22,19 @@ describe("automatic rebill amounts", () => {
 		"rejects invalid dollar values: %s",
 		(value) => expect(dollarCents(value)).toBeUndefined()
 	);
+	it("formats dollar inputs without trailing zero cents", () => {
+		expect(formatDollarInput(5000)).toBe("50");
+		expect(formatDollarInput(12_529)).toBe("125.29");
+		expect(formatDollarInput(10_050)).toBe("100.50");
+	});
+	it("validates one-time credit purchase minimums and maximums", () => {
+		expect(creditPurchaseError("20")).toBeUndefined();
+		expect(creditPurchaseError("250.50")).toBeUndefined();
+		expect(creditPurchaseError("999999.99")).toBeUndefined();
+		expect(creditPurchaseError("19.99")).toContain("$20");
+		expect(creditPurchaseError("1000000")).toContain("$999,999.99");
+		expect(creditPurchaseError("")).toContain("$20");
+	});
 	it("validates the API minimums and cap without silently rounding", () => {
 		expect(
 			rebillValidation({ amount: "24.99", cap: "20", threshold: "4.99" })
@@ -43,30 +63,40 @@ describe("automatic rebill API contract", () => {
 			rebill_amount_cents: 10_025,
 			threshold_cents: 5000,
 		};
+		const pending = {
+			can_resume_setup: true,
+			enabled: false,
+			pending_settings: settings,
+			setup_pending: true,
+		};
+		const checkout = {
+			checkout_url: "https://checkout.stripe.com/test",
+			expires_at: "2030-01-01",
+		};
 		const fetch = vi
 			.fn()
-			.mockResolvedValueOnce(Response.json({ enabled: false }))
-			.mockResolvedValueOnce(
-				Response.json({
-					checkout_url: "https://checkout.stripe.com/test",
-					expires_at: "2030-01-01",
-				})
-			)
+			.mockResolvedValueOnce(Response.json(pending))
+			.mockResolvedValueOnce(Response.json(checkout))
+			.mockResolvedValueOnce(Response.json(checkout))
 			.mockResolvedValue(new Response(null, { status: 204 }));
 		vi.stubGlobal("fetch", fetch);
-		await api.autoRebill("lab/team");
+		await expect(api.autoRebill("lab/team")).resolves.toMatchObject(pending);
 		await api.setupAutoRebill("lab/team", settings);
+		await expect(api.resumeAutoRebillSetup("lab/team")).resolves.toEqual(
+			checkout
+		);
 		await api.updateAutoRebill("lab/team", settings);
 		await api.disableAutoRebill("lab/team");
-		for (const [index, method] of [
-			"GET",
-			"POST",
-			"PATCH",
-			"DELETE",
+		for (const [index, [method, suffix]] of [
+			["GET", ""],
+			["POST", ""],
+			["GET", "setup/"],
+			["PATCH", ""],
+			["DELETE", ""],
 		].entries()) {
 			expect(fetch).toHaveBeenNthCalledWith(
 				index + 1,
-				"/api/teams/lab%2Fteam/auto-rebill/",
+				`/api/teams/lab%2Fteam/auto-rebill/${suffix}`,
 				expect.objectContaining({
 					body:
 						method === "POST" || method === "PATCH"

@@ -60,7 +60,7 @@ function renderKeys(refresh = vi.fn().mockResolvedValue(undefined)) {
 }
 
 describe("SSH keys in Settings", () => {
-	it("opens a key-specific modal, focuses the safe choice and never removes on dismissal", async () => {
+	it("opens a key-specific modal and never removes on dismissal", async () => {
 		const remove = vi.spyOn(api, "removeKey");
 		renderKeys();
 		await userEvent
@@ -71,9 +71,6 @@ describe("SSH keys in Settings", () => {
 			within(dialog).queryByRole("button", { name: "Close" })
 		).not.toBeInTheDocument();
 		expect(within(dialog).getByText(KEY.fingerprint)).toBeInTheDocument();
-		expect(
-			within(dialog).getByRole("button", { name: "Keep key" })
-		).toHaveFocus();
 		expect(remove).not.toHaveBeenCalled();
 		act(() => (dialog as HTMLDialogElement).close());
 		expect(screen.queryByRole("dialog")).not.toBeInTheDocument();

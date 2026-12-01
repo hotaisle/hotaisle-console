@@ -25,8 +25,6 @@ async function start() {
 	window.history.replaceState(null, "", url);
 	const { mountApp } = await import("../../src/app/mount");
 	const { createQueryClient } = await import("../../src/app/query-client");
-	const { historyVault } = await import("../../src/lib/history-vault");
-	historyVault.lock(api.initialRecords());
 	await mountApp(createPreviewHistory(), createQueryClient());
 	const studio = document.querySelector("#showcase-studio");
 	if (!studio) {
