@@ -19,6 +19,9 @@ export function Console(props: Parameters<typeof useConsole>[0]) {
 				<Stage
 					entrance={context.entering}
 					hold={context.hold}
+					showInspector={
+						context.view !== "credits" && !context.inspectorPending
+					}
 					state={context.stage}
 				/>
 			</div>

@@ -140,6 +140,10 @@ Size options sort by GPU count, CPU cores, RAM, and disk capacity, ascending. Eq
 bare-metal classes use machine type and their stable hardware fingerprint as tie-breakers.
 Availability counts, prices, and API response order never reorder the picker.
 
+The machine inspector waits for the machine list and the selected machine's first status result before
+showing details. Background status refreshes leave the inspector visible.
+Add credits and Autopay settings keep the server drawing but omit machine details.
+
 The team chooser refreshes memberships and invitations every 30 seconds while active, and on returning to
 the tab. Failed background updates keep the current list visible and offer a retry in a dismissible notice.
 Team selection and creation omit the account/sign-out footer; sign-out remains in account settings.
