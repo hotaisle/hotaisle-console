@@ -1,4 +1,4 @@
-import type { ReactNode, RefObject } from "react";
+import type { ReactNode } from "react";
 import { useCallback, useEffect, useId, useRef } from "react";
 import { ErrorNotices } from "./error-notices";
 import { KeyboardScope } from "./keyboard-scope";
@@ -8,7 +8,6 @@ export function Modal({
 	onClose,
 	children,
 	busy = false,
-	initialFocus,
 	descriptionId,
 	showClose = true,
 }: {
@@ -16,11 +15,11 @@ export function Modal({
 	onClose: () => void;
 	children: ReactNode;
 	busy?: boolean;
-	initialFocus?: RefObject<HTMLElement | null>;
 	descriptionId?: string;
 	showClose?: boolean;
 }) {
 	const ref = useRef<HTMLDialogElement>(null);
+	const heading = useRef<HTMLHeadingElement>(null);
 	const titleId = useId();
 	const cancel = useCallback(
 		(event: React.SyntheticEvent<HTMLDialogElement>) => {
@@ -40,13 +39,14 @@ export function Modal({
 	);
 	useEffect(() => {
 		const dialog = ref.current;
-		if (!dialog) {
+		const titleElement = heading.current;
+		if (!(dialog && titleElement)) {
 			return;
 		}
+		titleElement.autofocus = true;
 		dialog.showModal();
-		initialFocus?.current?.focus();
 		return () => dialog.close();
-	}, [initialFocus]);
+	}, []);
 	return (
 		<KeyboardScope>
 			<dialog
@@ -61,7 +61,14 @@ export function Modal({
 				<ErrorNotices>
 					<div className="modal">
 						<div className="modal-h">
-							<h2 id={titleId}>{title}</h2>
+							<h2
+								className="overlay-title"
+								id={titleId}
+								ref={heading}
+								tabIndex={-1}
+							>
+								{title}
+							</h2>
 							{showClose ? (
 								<form method="dialog">
 									<button

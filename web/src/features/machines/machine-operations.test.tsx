@@ -223,11 +223,11 @@ describe("machine operations", () => {
 		expect(notifications).toHaveLength(2);
 		expect(notifications[1]).toHaveValue(write.mock.calls[1][0]);
 	});
-	it("opens More as a non-modal popup and dismisses it without an action", async () => {
+	it("opens More as a non-modal popup and dismisses it without an action", () => {
 		const popup = open();
 		expect(popup).toHaveAttribute("popover", "auto");
 		expect(popup).not.toHaveAttribute("aria-modal");
-		await userEvent.setup().keyboard("{Escape}");
+		fireEvent.keyDown(popup, { key: "Escape" });
 		expect(
 			screen.queryByRole("dialog", { name: "VM operations" })
 		).not.toBeInTheDocument();
@@ -301,7 +301,9 @@ describe("machine operations", () => {
 		const confirmation = within(
 			screen.getByRole("region", { name: "Cold reboot?" })
 		);
-		expect(confirmation.getByRole("button", { name: "Cancel" })).toHaveFocus();
+		expect(
+			confirmation.getByRole("heading", { name: "Cold reboot?" })
+		).toHaveFocus();
 		expect(power).not.toHaveBeenCalled();
 		const hold = confirmation.getByRole("button", {
 			name: "Hold to cold reboot",
@@ -329,7 +331,9 @@ describe("machine operations", () => {
 		await waitFor(() =>
 			expect(screen.queryByRole("alert")).not.toBeInTheDocument()
 		);
-		expect(confirmation.getByRole("button", { name: "Cancel" })).toHaveFocus();
+		expect(
+			confirmation.getByRole("heading", { name: "Cold reboot?" })
+		).toHaveFocus();
 		expect(input.onChanged).not.toHaveBeenCalled();
 	});
 	it("rechecks AC power before reset so stale off state cannot trigger it", async () => {

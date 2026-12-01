@@ -1,4 +1,4 @@
-import { useId, useRef } from "react";
+import { useId } from "react";
 import { FormError } from "../../../components/forms/form-error";
 import { ButtonLabels } from "../../../components/ui/button-labels";
 import { Modal } from "../../../components/ui/modal";
@@ -18,13 +18,11 @@ export function RemoveKeyDialog({
 	onClose: () => void;
 	onRemove: () => void;
 }) {
-	const keep = useRef<HTMLButtonElement>(null);
 	const descriptionId = useId();
 	return (
 		<Modal
 			busy={busy}
 			descriptionId={descriptionId}
-			initialFocus={keep}
 			onClose={onClose}
 			showClose={false}
 			title="Remove SSH key?"
@@ -40,7 +38,7 @@ export function RemoveKeyDialog({
 			{error ? <FormError message={error} /> : null}
 
 			<form className="modal-actions" method="dialog">
-				<button className="btn" disabled={busy} ref={keep} type="submit">
+				<button className="btn" disabled={busy} type="submit">
 					Keep key
 				</button>
 				<button

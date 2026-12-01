@@ -1,4 +1,5 @@
 import { act, fireEvent, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { mockNativeDialogs } from "../../../test/native-dialog";
 import { renderWithQuery } from "../../../test/render";
@@ -352,7 +353,7 @@ describe("machine release", () => {
 		expect(confirmation).toHaveTextContent("billing stops");
 		expect(confirmation).not.toHaveTextContent("billed for at least");
 	});
-	it("shows the complete connection command and restores details after cancelling an end", () => {
+	it("lets the keyboard reach both end actions and restores details on cancel", async () => {
 		const input = props();
 		input.vm = { ...input.vm, description: "An existing upstream description" };
 		input.vm = {
@@ -379,16 +380,20 @@ describe("machine release", () => {
 		expect(
 			screen.queryByRole("textbox", { name: "Notes" })
 		).not.toBeInTheDocument();
+		const user = userEvent.setup();
 		fireEvent.click(screen.getByRole("button", { name: "End" }));
-		expect(
-			screen.getByRole("button", { name: "Keep it running" })
-		).toHaveFocus();
 		expect(
 			screen.queryByText(
 				"ssh -p 2222 hotaisle@a-long-machine-name.example.invalid"
 			)
 		).not.toBeInTheDocument();
-		fireEvent.click(screen.getByRole("button", { name: "Keep it running" }));
+		await user.tab();
+		expect(screen.getByRole("button", { name: "Hold to end" })).toHaveFocus();
+		await user.tab();
+		expect(
+			screen.getByRole("button", { name: "Keep it running" })
+		).toHaveFocus();
+		await user.keyboard("{Enter}");
 		expect(
 			screen.getByText(
 				"ssh -p 2222 hotaisle@a-long-machine-name.example.invalid"

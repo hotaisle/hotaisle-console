@@ -175,6 +175,10 @@ label:has(> input.visually-hidden:focus-visible) {
 		outline-color: Highlight;
 	}
 }
+/* Overlay headings are keyboard entry points, not interactive controls. */
+.overlay-title:focus-visible {
+	outline: none;
+}
 .grow {
 	flex: 1;
 }

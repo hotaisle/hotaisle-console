@@ -42,19 +42,21 @@ function PopoverBody({
 		},
 		[onClose]
 	);
+	const heading = useRef<HTMLHeadingElement>(null);
 	useLayoutEffect(() => {
 		const popup = ref.current;
 		const trigger = anchor.current;
-		if (!(popup && trigger)) {
+		const titleElement = heading.current;
+		if (!(popup && trigger && titleElement)) {
 			return;
 		}
+		titleElement.autofocus = true;
 		const native = Object.hasOwn(HTMLElement.prototype, "popover");
 		if (native) {
 			popup.showPopover({ source: trigger });
 		} else {
 			popup.show();
 		}
-		popup.querySelector<HTMLButtonElement>("button")?.focus();
 		return () => {
 			if (native) {
 				popup.hidePopover();
@@ -132,7 +134,9 @@ function PopoverBody({
 			style={{ positionAnchor: anchorName }}
 		>
 			<div className="action-popover-heading">
-				<h2 id={titleId}>{title}</h2>
+				<h2 className="overlay-title" id={titleId} ref={heading} tabIndex={-1}>
+					{title}
+				</h2>
 				<button
 					aria-label="Close"
 					className="btn ghost"
