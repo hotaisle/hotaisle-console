@@ -9,11 +9,11 @@
 	gap: 16px;
 	padding-block: 28px;
 }
-.settings > section:first-child {
-	padding-block-start: 8px;
-}
 .settings > section + section {
 	border-top: 1px solid var(--line-2);
+}
+.settings > section:first-child {
+	padding-block-start: 8px;
 }
 .settings > section > .group-h {
 	margin-block-end: 4px;

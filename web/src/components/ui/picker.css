@@ -25,10 +25,10 @@
 	border: 1px solid var(--line-2);
 	border-radius: 8px;
 }
-.picker-field select:hover:not(:disabled) {
-	border-color: var(--muted);
-}
 .picker-field select:disabled {
 	cursor: default;
 	background-color: var(--card-2);
+}
+.picker-field select:hover:not(:disabled) {
+	border-color: var(--muted);
 }

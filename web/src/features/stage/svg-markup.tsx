@@ -32,7 +32,7 @@ export function SvgMarkup({ markup, elementRef, ...props }: SvgMarkupProps) {
 				USE_PROFILES: { svg: true, svgFilters: true },
 			}
 		);
-		const svg = fragment.querySelector("svg");
+		const svg = fragment?.querySelector("svg");
 		if (!svg) {
 			throw new Error("The drawing could not be parsed as SVG.");
 		}

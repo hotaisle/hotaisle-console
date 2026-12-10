@@ -1,10 +1,15 @@
 /* Native dialogs supply the top layer and focus containment. */
-dialog:modal {
-	overscroll-behavior: contain;
-}
 dialog::backdrop {
 	overflow: hidden;
-	overscroll-behavior: contain;
+}
+@supports (overscroll-behavior: contain) {
+	dialog:modal {
+		overscroll-behavior: contain;
+	}
+
+	dialog::backdrop {
+		overscroll-behavior: contain;
+	}
 }
 .modal {
 	display: flex;
