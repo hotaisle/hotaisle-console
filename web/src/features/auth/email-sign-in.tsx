@@ -31,8 +31,7 @@ export function EmailSignIn({
 		<>
 			<h1>Sign in</h1>
 			<p className="lede">
-				We'll email you a link. Open it and approve the sign-in, and this page
-				signs in by itself.
+				We'll email you. Follow the instructions in the email to sign in.
 			</p>
 			<Form className="step-b" onSubmit={form.handleSubmit}>
 				<div className="pasterow">
@@ -51,7 +50,7 @@ export function EmailSignIn({
 					</form.AppField>
 					<form.AppForm>
 						<form.SubmitButton pendingText="Sending">
-							Email me a link
+							Send sign-in email
 						</form.SubmitButton>
 					</form.AppForm>
 				</div>

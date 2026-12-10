@@ -50,7 +50,7 @@ export const STORYBOARD: Scene[] = [
 		approve: true,
 		at: 1.92,
 		enter: [
-			{ kind: "click", selector: "button", text: "Email me a link" },
+			{ kind: "click", selector: "button", text: "Send sign-in email" },
 			{ kind: "wait", selector: "h1", text: "Check your email" },
 		],
 		id: "approve",

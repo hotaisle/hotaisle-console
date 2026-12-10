@@ -1,8 +1,13 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useLocation, useRouter, useSearch } from "@tanstack/react-router";
+import {
+	Navigate,
+	useLocation,
+	useRouter,
+	useSearch,
+} from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { useCallback, useState } from "react";
-import { Redirect } from "../../app/redirect";
+import { FormError } from "../../components/forms/form-error";
 import { STATUS_KEY } from "../../hooks/use-session";
 import type { PendingEmailLogin, Status } from "../../lib/api";
 import { ApiKeySignIn } from "./api-key-sign-in";
@@ -22,6 +27,7 @@ export function Connect({
 	const client = useQueryClient();
 	const search = useSearch({ from: "__root__" });
 	const [sentLogin, setSentLogin] = useState(status.waiting_for_email);
+	const [approvalError, setApprovalError] = useState<string>();
 	const pending = status.waiting_for_email ?? sentLogin;
 	const chooseEmail = useCallback(
 		() => router.navigate({ replace: true, search, to: "/sign-in" }),
@@ -31,8 +37,21 @@ export function Connect({
 		() => router.navigate({ search, to: "/sign-in/key" }),
 		[router, search]
 	);
+	const approvalFailed = useCallback(
+		(message: string) => {
+			setApprovalError(message);
+			setSentLogin(undefined);
+			client.setQueryData<Status>(STATUS_KEY, (previous) =>
+				previous?.waiting_for_email
+					? { ...previous, waiting_for_email: undefined }
+					: previous
+			);
+		},
+		[client]
+	);
 	const sent = useCallback(
 		(login: PendingEmailLogin) => {
+			setApprovalError(undefined);
 			setSentLogin(login);
 			client.setQueryData<Status>(STATUS_KEY, (previous) => ({
 				...status,
@@ -45,8 +64,8 @@ export function Connect({
 	);
 	const waiting = location.pathname === "/sign-in/check-email";
 	const useKey = location.pathname === "/sign-in/key" || !status.email_login;
-	if (waiting && !pending) {
-		return <Redirect href="/sign-in" />;
+	if (waiting && (!pending || approvalError)) {
+		return <Navigate replace search={search} to="/sign-in" />;
 	}
 	let footer: ReactNode = null;
 	if (!(waiting || useKey)) {
@@ -76,11 +95,13 @@ export function Connect({
 			{waiting && pending ? (
 				<EmailApproval
 					email={pending.email}
+					onApprovalError={approvalFailed}
 					onConnected={onConnected}
 					requestCode={pending.request_code}
 				/>
 			) : null}
 			{!waiting && useKey ? <ApiKeySignIn onConnected={onConnected} /> : null}
+			<FormError message={waiting || useKey ? undefined : approvalError} />
 			{waiting || useKey ? null : <EmailSignIn onSent={sent} />}
 		</AuthShell>
 	);

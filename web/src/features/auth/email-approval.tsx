@@ -5,10 +5,12 @@ import { api } from "../../lib/api";
 
 export function EmailApproval({
 	email,
+	onApprovalError,
 	onConnected,
 	requestCode,
 }: {
 	email: string;
+	onApprovalError: (message: string) => void;
 	onConnected: () => Promise<void>;
 	requestCode: string;
 }) {
@@ -20,22 +22,24 @@ export function EmailApproval({
 			query.state.data?.done || query.state.error ? false : 300,
 		retry: false,
 	});
-	const completion = useMutation({ mutationFn: onConnected });
-	const { mutate, isIdle } = completion;
+	const { error, mutate, isIdle } = useMutation({ mutationFn: onConnected });
 	useEffect(() => {
-		if (approval.data?.done && isIdle) {
+		if (approval.error) {
+			onApprovalError(approval.error.message);
+		} else if (approval.data?.done && isIdle) {
 			mutate();
 		}
-	}, [approval.data?.done, isIdle, mutate]);
-	const error = approval.error ?? completion.error;
+	}, [approval.data?.done, approval.error, isIdle, mutate, onApprovalError]);
 	return (
 		<>
 			<h1>Check your email</h1>
-			<p className="lede">Your sign-in link is on its way to</p>
+			<p className="lede">Your sign-in email is on its way to</p>
 			<p className="auth-address">{email}</p>
 			<p className="lede">
-				Open the email on any device. Before approving, check that the code on
-				the approval page matches this one.
+				Open the sign-in email and select <strong>Review sign-in</strong>. Only
+				approve in your browser if the code matches the one below. Then return
+				to this Console tab to finish signing in. If the email doesn't arrive,
+				check your spam folder.
 			</p>
 			<section
 				aria-labelledby="request-code-label"
@@ -44,7 +48,6 @@ export function EmailApproval({
 				<p id="request-code-label">Sign-in code</p>
 				<strong>{requestCode}</strong>
 			</section>
-			<p className="hint">Only approve if both codes match.</p>
 			<p aria-live="polite" className="auth-waiting" role="status">
 				{error ? "Sign-in needs your attention" : "Waiting for your approval"}
 			</p>
