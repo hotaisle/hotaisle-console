@@ -183,6 +183,25 @@ function isProtectedPath(path: string) {
 	);
 }
 
+function parseErrorMessage(text: string): string {
+	const trimmed = text.trim();
+	try {
+		const parsed: unknown = JSON.parse(trimmed);
+		if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+			const record = parsed as Record<string, unknown>;
+			for (const key of ["message", "error", "detail", "title"]) {
+				const value = record[key];
+				if (typeof value === "string" && value.trim()) {
+					return value.trim();
+				}
+			}
+		}
+	} catch {
+		/* plain text, as the API usually sends */
+	}
+	return trimmed;
+}
+
 function checkSession(path: string) {
 	if (isProtectedPath(path) && browserSessionExpired()) {
 		window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
@@ -245,14 +264,7 @@ async function call<T>(
 		if (res.status === 401) {
 			historyVault.lock();
 		}
-		let msg = text.trim();
-		try {
-			const j = JSON.parse(msg);
-			msg = j.message || j.error || j.detail || msg;
-		} catch {
-			/* plain text, as the API usually sends */
-		}
-		throw new APIError(res.status, msg || res.statusText);
+		throw new APIError(res.status, parseErrorMessage(text) || res.statusText);
 	}
 	return (text ? JSON.parse(text) : undefined) as T;
 }
