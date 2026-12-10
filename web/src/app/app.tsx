@@ -6,15 +6,11 @@ import {
 	useRouterState,
 	useSearch,
 } from "@tanstack/react-router";
-import { useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { FormError } from "../components/forms/form-error";
-import { APITokens } from "../features/api-tokens/api-tokens";
 import { Connect } from "../features/auth/connect";
 import { HistoryAccess } from "../features/auth/history-access";
 import { UnlockKey } from "../features/auth/unlock-key";
-import { Console } from "../features/console/console";
-import { TeamChoice } from "../features/teams/team-choice";
-import { TeamDetails } from "../features/teams/team-details";
 import {
 	ACCOUNT_KEY,
 	currentSessionEpoch,
@@ -30,6 +26,27 @@ import { browserSessionExpired } from "../lib/session-lifetime";
 import { NotFound } from "./not-found";
 import { Redirect } from "./redirect";
 import { safeReturnTo, viewPath } from "./route-state";
+
+const APITokens = lazy(() =>
+	import("../features/api-tokens/api-tokens").then((module) => ({
+		default: module.APITokens,
+	}))
+);
+const Console = lazy(() =>
+	import("../features/console/console").then((module) => ({
+		default: module.Console,
+	}))
+);
+const TeamChoice = lazy(() =>
+	import("../features/teams/team-choice").then((module) => ({
+		default: module.TeamChoice,
+	}))
+);
+const TeamDetails = lazy(() =>
+	import("../features/teams/team-details").then((module) => ({
+		default: module.TeamDetails,
+	}))
+);
 
 const TEAM_KEY = "hotaisle-ui:team";
 function savedTeam(): string | undefined {
@@ -370,5 +387,9 @@ export function App() {
 			</>
 		);
 	}
-	return <AccountView onSessionEnded={sessionExpired} status={session.data} />;
+	return (
+		<Suspense fallback={<LoadingScreen />}>
+			<AccountView onSessionEnded={sessionExpired} status={session.data} />
+		</Suspense>
+	);
 }

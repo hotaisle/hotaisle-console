@@ -9,6 +9,9 @@ import { defineConfig } from "vite";
 process.env.VITE_BUILD_DATE = new Date().toISOString();
 const PR_URL =
 	/^https:\/\/github\.com\/hotaisle\/hotaisle-console\/pull\/[1-9]\d*$/u;
+const WOFF2_FORMAT = /format\(['"]?woff2['"]?\)/u;
+const LEGACY_WOFF_FALLBACK =
+	/,\s*url\([^)]*\.woff['"]?\)\s*format\(['"]?woff['"]?\)\s*$/u;
 
 function ghPRURL(args: string[]) {
 	try {
@@ -111,8 +114,11 @@ export default defineConfig(({ command, mode }) => {
 	return {
 		build: {
 			assetsInlineLimit: 0,
+			chunkSizeWarningLimit:
+				mode === "preview" ? Number.POSITIVE_INFINITY : undefined,
 			emptyOutDir: true,
 			outDir: mode === "preview" ? "preview-dist" : "dist",
+			reportCompressedSize: mode !== "preview",
 			rolldownOptions:
 				mode === "preview"
 					? {
@@ -129,6 +135,29 @@ export default defineConfig(({ command, mode }) => {
 					: undefined,
 			sourcemap: false,
 		},
+		css: {
+			postcss: {
+				plugins: [
+					{
+						postcssPlugin: "woff2-only",
+						AtRule: {
+							"font-face"(rule) {
+								// Vite's browser targets support WOFF2. Keep all unicode subsets.
+								rule.walkDecls("src", (source) => {
+									if (WOFF2_FORMAT.test(source.value)) {
+										source.value = source.value.replace(
+											LEGACY_WOFF_FALLBACK,
+											""
+										);
+									}
+								});
+							},
+						},
+					},
+				],
+			},
+		},
+		logLevel: mode === "preview" ? "warn" : undefined,
 		plugins: [
 			react(),
 			mode === "preview" && previewRevision(),
