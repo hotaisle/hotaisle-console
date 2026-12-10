@@ -24,6 +24,7 @@ export type PreviewRebillState =
 	| "failed_top_up";
 
 export const AUTOPAY_SCENARIOS = [
+	{ id: "first-top-up", label: "First top-up", state: "disabled" },
 	{ id: "auto-rebill-setup", label: "Setup", state: "disabled" },
 	{ id: "auto-rebill-pending", label: "Setup pending", state: "setup_pending" },
 	{ id: "auto-rebill", label: "Active", state: "enabled" },
