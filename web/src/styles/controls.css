@@ -367,14 +367,14 @@ input.url {
 	--btn-text-color: var(--bad);
 	--btn-text-hover: var(--bad);
 }
-.btn-text:hover:not(:disabled) {
-	color: var(--btn-text-hover);
-	text-decoration-color: currentColor;
-}
 .btn-text:disabled {
 	color: var(--muted);
 	text-decoration: none;
 	cursor: not-allowed;
+}
+.btn-text:hover:not(:disabled) {
+	color: var(--btn-text-hover);
+	text-decoration-color: currentColor;
 }
 .hold.holding {
 	transform: translateY(calc(2px + var(--p, 0) * 2px));

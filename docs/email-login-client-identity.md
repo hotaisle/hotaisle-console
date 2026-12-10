@@ -8,7 +8,7 @@ It contains no deployment key material, production hostnames, registry contents,
 
 ## Protocol and key handling
 
-The Worker uses Cloudflare's `http-message-sig` 0.3.0 implementation of RFC 9421 and WebCrypto Ed25519.
+The Worker uses Cloudflare's `http-message-sig` implementation of RFC 9421 and WebCrypto Ed25519.
 Only email-login issuance is signed. The covered components are `@method`, `@target-uri`, and
 `content-digest`; the SHA-256 digest covers the exact JSON string sent upstream. The signature label is
 `client`, key ID is `hotaisle-console`, algorithm is `ed25519`, and tag is `hotmanager-email-login`.

@@ -98,9 +98,6 @@
 .operation.danger strong {
 	color: var(--bad);
 }
-.operation:hover:not(:disabled) {
-	background: var(--card-2);
-}
 .operation:disabled {
 	cursor: not-allowed;
 	opacity: 0.45;
@@ -692,13 +689,17 @@
 	max-height: min(560px, calc(100dvh - 24px));
 	padding: 6px;
 	overflow: auto;
-	overscroll-behavior: contain;
 	font: inherit;
 	color: var(--ink);
 	background: var(--card);
 	border: 1px solid var(--line-2);
 	border-radius: 14px;
 	box-shadow: var(--pop);
+}
+@supports (overscroll-behavior: contain) {
+	.action-popover {
+		overscroll-behavior: contain;
+	}
 }
 .action-popover-heading {
 	position: sticky;
@@ -724,6 +725,9 @@
 }
 .action-popover .operation span {
 	font-size: 12px;
+}
+.operation:hover:not(:disabled) {
+	background: var(--card-2);
 }
 .action-popover > p,
 .action-popover > .stack {

@@ -646,6 +646,52 @@ describe("console URLs", () => {
 		expect(router.state.location.pathname).toBe("/sign-in/check-email");
 	});
 
+	it.each([
+		[401, "That sign-in ended. Sign in again."],
+		[410, "That link has expired. Send a new one."],
+	])("returns ended sign-in (%i) to Sign in", async (status, message) => {
+		const pending = {
+			email: "fixture@example.test",
+			expires_at: "2030-01-01",
+			request_code: "Q9W1-DFWF",
+		};
+		vi.mocked(api.status).mockResolvedValue({
+			email_login: true,
+			key_stored: false,
+			passkeys: false,
+			signed_in: false,
+			version: "test",
+			waiting_for_email: pending,
+		});
+		vi.spyOn(api, "emailWait")
+			.mockRejectedValueOnce(new APIError(status, message))
+			.mockResolvedValue({ done: false });
+		vi.spyOn(api, "emailStart").mockResolvedValue({
+			...pending,
+			request_code: "B8D2-KMTW",
+		});
+		const { history, router } = await open(
+			"/sign-in/check-email?returnTo=%2Fteams%2Flab%2Fsettings"
+		);
+
+		expect(
+			await screen.findByRole("heading", { name: "Sign in" })
+		).toBeVisible();
+		expect(await screen.findByRole("alert")).toHaveTextContent(message);
+		expect(screen.queryByText(pending.request_code)).not.toBeInTheDocument();
+		expect(router.state.location.pathname).toBe("/sign-in");
+		expect(router.state.location.search.returnTo).toBe("/teams/lab/settings");
+		expect(history.canGoBack()).toBe(false);
+
+		const user = userEvent.setup();
+		await user.type(screen.getByLabelText("Email address"), pending.email);
+		await user.click(
+			screen.getByRole("button", { name: "Send sign-in email" })
+		);
+		expect(await screen.findByText("B8D2-KMTW")).toBeVisible();
+		expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+	});
+
 	it("renews email sign-in only when due and the Console is visible", async () => {
 		vi.mocked(api.status).mockRestore();
 		vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });

@@ -13,6 +13,9 @@
 	align-items: center;
 	justify-content: space-between;
 }
+.history-run-title > span {
+	flex: none;
+}
 .history-link > span:first-child,
 .history-run {
 	display: flex;
@@ -54,9 +57,6 @@
 .history-run-title strong {
 	min-inline-size: 0;
 	overflow-wrap: anywhere;
-}
-.history-run-title > span {
-	flex: none;
 }
 .history-pages {
 	display: grid;

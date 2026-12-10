@@ -72,7 +72,9 @@ describe("sign-in components", () => {
 			screen.getByLabelText("Email address"),
 			"fixture@example.test"
 		);
-		await user.click(screen.getByRole("button", { name: "Email me a link" }));
+		await user.click(
+			screen.getByRole("button", { name: "Send sign-in email" })
+		);
 		expect(
 			await screen.findByRole("button", { name: "Sending" })
 		).toBeDisabled();
@@ -83,10 +85,10 @@ describe("sign-in components", () => {
 			"Please try again"
 		);
 		expect(
-			screen.getByRole("button", { name: "Email me a link" })
+			screen.getByRole("button", { name: "Send sign-in email" })
 		).toBeEnabled();
 	});
-	it("validates email before requesting a link and uses the normalized response", async () => {
+	it("validates email before requesting sign-in and uses the normalized response", async () => {
 		const user = userEvent.setup();
 		const start = vi.spyOn(api, "emailStart").mockResolvedValue({
 			email: "alice@example.com",
@@ -95,13 +97,17 @@ describe("sign-in components", () => {
 		});
 		const sent = vi.fn();
 		renderWithQuery(<EmailSignIn onSent={sent} />);
-		await user.click(screen.getByRole("button", { name: "Email me a link" }));
+		await user.click(
+			screen.getByRole("button", { name: "Send sign-in email" })
+		);
 		expect(start).not.toHaveBeenCalled();
 		await user.type(
 			screen.getByLabelText("Email address"),
 			"Alice@example.com"
 		);
-		await user.click(screen.getByRole("button", { name: "Email me a link" }));
+		await user.click(
+			screen.getByRole("button", { name: "Send sign-in email" })
+		);
 		await waitFor(() =>
 			expect(sent).toHaveBeenCalledWith({
 				email: "alice@example.com",

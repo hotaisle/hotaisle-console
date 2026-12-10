@@ -146,7 +146,6 @@
 	max-width: calc(100% - 40px);
 	max-block-size: calc(100% - 40px);
 	overflow-y: auto;
-	overscroll-behavior: contain;
 	background: color-mix(in srgb, var(--plate) 94%, transparent);
 	border-radius: 16px;
 	box-shadow: inset 0 0 0 1px var(--line);
@@ -302,11 +301,16 @@
 	max-block-size: min(22rem, calc(100cqb - 64px));
 	padding: 14px;
 	overflow-y: auto;
-	overscroll-behavior: contain;
 	background: var(--plate);
 	border: 1px solid var(--line-2);
 	border-radius: 12px;
 	box-shadow: var(--pop);
+}
+@supports (overscroll-behavior: contain) {
+	.inspector,
+	.stage-specs-body {
+		overscroll-behavior: contain;
+	}
 }
 @supports (scrollbar-gutter: stable) {
 	.stage-specs-body {
