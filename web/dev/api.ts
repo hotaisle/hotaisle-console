@@ -115,7 +115,7 @@ export class PreviewAPI {
 		) {
 			this.seed(2, scenario);
 		}
-		if (autopay) {
+		if (autopay && scenario !== "first-top-up") {
 			this.seed(2, "running");
 		}
 		if (scenario === "multiple") {
@@ -405,7 +405,12 @@ export class PreviewAPI {
 			(sum, machine) => sum + (machine.vm.gpus?.[0]?.count ?? 0) * 299,
 			this.metal?.assigned ? 2392 : 0
 		);
-		const balance = this.scenario === "auto-rebill-setup" ? 1200 : 50_000;
+		let balance = 50_000;
+		if (this.scenario === "first-top-up") {
+			balance = 0;
+		} else if (this.scenario === "auto-rebill-setup") {
+			balance = 1200;
+		}
 		return json({
 			available_balance: balance,
 			bare_metal_server_count: this.metal?.assigned ? 1 : 0,

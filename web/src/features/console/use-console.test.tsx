@@ -210,6 +210,9 @@ describe("one-time checkout cancellation", () => {
 			await screen.findByRole("button", { name: "Add credits" })
 		);
 		await user.click(
+			await screen.findByRole("switch", { name: "Set up autopay" })
+		);
+		await user.click(
 			await screen.findByRole("button", { name: TOP_UP_ON_STRIPE })
 		);
 		await screen.findByRole("link", { name: "Open Stripe checkout" });
@@ -225,6 +228,9 @@ describe("one-time checkout cancellation", () => {
 	it("opens the launch picker rather than the machine list from a direct credits link", async () => {
 		const { history } = await open("/teams/lab/credits", { showPanel: true });
 		const user = userEvent.setup();
+		await user.click(
+			await screen.findByRole("switch", { name: "Set up autopay" })
+		);
 		await user.click(
 			await screen.findByRole("button", { name: TOP_UP_ON_STRIPE })
 		);

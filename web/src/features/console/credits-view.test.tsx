@@ -37,6 +37,81 @@ describe("credits checkout", () => {
 		rerender(<CreditsView {...props} balanceCents={12_345} />);
 		expect(header.getByText("Balance")).toHaveTextContent("Balance $123.45");
 	});
+	it("defaults to autopay for a zero balance without starting checkout", async () => {
+		const setup = vi.spyOn(api, "setupAutoRebill");
+		const buy = vi.spyOn(api, "buyCredits");
+		const user = userEvent.setup();
+		const props = {
+			back,
+			onDone: vi.fn(),
+			team: "lab",
+			waitingForCapacity: false,
+		};
+		const { client, rerender } = renderWithQuery(
+			<CreditsView {...props} loading />
+		);
+		expect(screen.queryByRole("switch")).not.toBeInTheDocument();
+
+		rerender(<CreditsView {...props} balanceCents={0} />);
+		const toggle = await screen.findByRole("switch", { name: SET_UP_AUTOPAY });
+		expect(toggle).toBeChecked();
+		expect(
+			screen.getByRole("button", { name: "Set up autopay on Stripe" })
+		).toBeVisible();
+		expect(setup).not.toHaveBeenCalled();
+		expect(buy).not.toHaveBeenCalled();
+
+		await user.click(toggle);
+		await act(() => client.invalidateQueries(autoRebillQuery("lab")));
+		expect(toggle).not.toBeChecked();
+		expect(
+			screen.getByRole("button", { name: CHECKOUT_PATTERN })
+		).toBeVisible();
+	});
+	it("does not switch a one-time checkout to autopay when the balance drops to zero", async () => {
+		const props = {
+			back,
+			onDone: vi.fn(),
+			team: "lab",
+			waitingForCapacity: false,
+		};
+		const { rerender } = renderWithQuery(
+			<CreditsView {...props} balanceCents={1200} />
+		);
+		const toggle = await screen.findByRole("switch", { name: SET_UP_AUTOPAY });
+		expect(toggle).not.toBeChecked();
+
+		rerender(<CreditsView {...props} balanceCents={0} />);
+		expect(toggle).not.toBeChecked();
+		expect(
+			screen.getByRole("button", { name: CHECKOUT_PATTERN })
+		).toBeVisible();
+	});
+	it("leaves autopay off at zero after a failed payment", async () => {
+		vi.mocked(api.autoRebill).mockResolvedValueOnce(
+			autoRebillStatus({
+				problem: {
+					reason: "The automatic payment failed.",
+					recovery_action: "Set up autopay again in Stripe.",
+				},
+			})
+		);
+		renderWithQuery(
+			<CreditsView
+				back={back}
+				balanceCents={0}
+				onDone={vi.fn()}
+				team="lab"
+				waitingForCapacity={false}
+			/>
+		);
+		expect(
+			await screen.findByRole("switch", { name: SET_UP_AUTOPAY })
+		).not.toBeChecked();
+		expect(
+			screen.getByRole("button", { name: CHECKOUT_PATTERN })
+		).toBeVisible();
+	});
 	it("reveals the credits form only after balance and Autopay status settle", async () => {
 		const status = autoRebillStatus({
 			enabled: true,
