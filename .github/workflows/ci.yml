@@ -29,16 +29,11 @@ jobs:
         with:
           node-version-file: package.json
       - run: bun install --frozen-lockfile
-      - name: Lint and formatting (tabs)
-        run: bun run check
-      - name: Build the app
+      - name: Build frontend assets
         env:
           GH_TOKEN: ${{ github.token }}
           VITE_BUILD_PR_URL: ${{ github.event.pull_request.html_url }}
-        run: bun run build
-      - name: Validate deployment bundle (no upload)
-        run: bun run --cwd worker cf deploy --prebuilt --dry-run
-      - name: Type checks (Worker and app)
-        run: bun run typecheck
-      - name: Component and isolated Worker tests
-        run: bun run test
+        run: bun run build:web
+      # Worker tests and packaging both consume the built frontend assets.
+      - name: Lint, typecheck, test, and validate the Worker bundle
+        run: bun run --parallel --no-exit-on-error check typecheck test check:worker-bundle
