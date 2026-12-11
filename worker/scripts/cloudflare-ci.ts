@@ -1,13 +1,12 @@
 import { execFileSync, spawnSync } from "node:child_process";
+import {
+	commitPullRequestURL,
+	PR_URL,
+	REPOSITORY,
+} from "../../shared/build-provenance.ts";
 
-const REPOSITORY = "hotaisle/hotaisle-console";
 const COMMIT = /^[a-f0-9]{40}$/u;
-const SQUASH_PR = / \(#(?<number>[1-9]\d*)\)$/u;
-const MERGE_PR = /^Merge pull request #(?<number>[1-9]\d*) from /u;
-const PR_TRAILER = /^Pull-Request: (?<url>\S+)$/mu;
 const MAIN_REF = /^(?<sha>[a-f0-9]{40})\trefs\/heads\/main$/u;
-const PR_URL =
-	/^https:\/\/github\.com\/hotaisle\/hotaisle-console\/pull\/[1-9]\d*$/u;
 
 export function productionCommit(env: Record<string, string | undefined>) {
 	if (env.WORKERS_CI !== "1" || env.WORKERS_CI_BRANCH !== "main") {
@@ -47,18 +46,6 @@ export function mergedPullRequestURL(value: unknown, sha: string) {
 		);
 	}
 	return pr.html_url;
-}
-
-export function commitPullRequestURL(message: string) {
-	const [subject] = message.split("\n", 1);
-	const number =
-		SQUASH_PR.exec(subject)?.groups?.number ??
-		MERGE_PR.exec(subject)?.groups?.number;
-	if (number) {
-		return `https://github.com/${REPOSITORY}/pull/${number}`;
-	}
-	const trailer = PR_TRAILER.exec(message)?.groups?.url;
-	return trailer && PR_URL.test(trailer) ? trailer : undefined;
 }
 
 export async function sourcePullRequestURL(sha: string) {

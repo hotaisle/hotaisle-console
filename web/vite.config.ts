@@ -5,10 +5,13 @@ import { resolve } from "node:path";
 import react from "@vitejs/plugin-react";
 import type { Plugin } from "vite";
 import { defineConfig } from "vite";
+import {
+	commitPullRequestURL,
+	PR_URL,
+	REPOSITORY,
+} from "../shared/build-provenance.ts";
 
 process.env.VITE_BUILD_DATE = new Date().toISOString();
-const PR_URL =
-	/^https:\/\/github\.com\/hotaisle\/hotaisle-console\/pull\/[1-9]\d*$/u;
 const WOFF2_FORMAT = /format\(['"]?woff2['"]?\)/u;
 const LEGACY_WOFF_FALLBACK =
 	/,\s*url\([^)]*\.woff['"]?\)\s*format\(['"]?woff['"]?\)\s*$/u;
@@ -43,7 +46,7 @@ function buildPRURL() {
 				"view",
 				branch,
 				"-R",
-				"hotaisle/hotaisle-console",
+				REPOSITORY,
 				"--json",
 				"url",
 				"--jq",
@@ -53,13 +56,22 @@ function buildPRURL() {
 				return branchPR;
 			}
 		}
+		const message = execFileSync(
+			"git",
+			["show", "-s", "--format=%B", "HEAD", "--"],
+			{ encoding: "utf8", timeout: 3000 }
+		);
+		const mergedPR = commitPullRequestURL(message);
+		if (mergedPR) {
+			return mergedPR;
+		}
 		const commit = execFileSync("git", ["rev-parse", "HEAD"], {
 			encoding: "utf8",
 			timeout: 3000,
 		}).trim();
 		return ghPRURL([
 			"api",
-			`repos/hotaisle/hotaisle-console/commits/${commit}/pulls`,
+			`repos/${REPOSITORY}/commits/${commit}/pulls`,
 			"--jq",
 			'map(select(.base.ref == "main")) | .[0].html_url // ""',
 		]);
