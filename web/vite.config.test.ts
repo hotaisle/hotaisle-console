@@ -38,6 +38,27 @@ describe("build provenance", () => {
 		await configure("development", "serve");
 		expect(execFileSync).not.toHaveBeenCalled();
 	});
+	it.each(["main", ""])(
+		"builds from a merged commit with no GitHub access (branch %j)",
+		async (branch) => {
+			vi.mocked(execFileSync).mockImplementation((command, args) => {
+				if (command === "git" && args?.[0] === "branch") {
+					return `${branch}\n`;
+				}
+				if (command === "git" && args?.[0] === "show") {
+					return "fix(api): use the problem title (#35)\n\nCommit body\n";
+				}
+				throw new Error("GitHub is unavailable");
+			});
+			await configure("production");
+			expect(process.env.VITE_BUILD_PR_URL).toBe(
+				"https://github.com/hotaisle/hotaisle-console/pull/35"
+			);
+			expect(
+				vi.mocked(execFileSync).mock.calls.map(([command]) => command)
+			).not.toContain("gh");
+		}
+	);
 	it("keeps production builds blocked when provenance is unavailable", async () => {
 		await expect(configure("production")).rejects.toThrow(
 			"Cannot build without a pull-request URL"

@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { commitPullRequestURL } from "../../shared/build-provenance.ts";
 import {
-	commitPullRequestURL,
 	currentMainCommit,
 	githubMetadata,
 	mergedPullRequestURL,

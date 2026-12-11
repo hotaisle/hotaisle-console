@@ -13,6 +13,7 @@
 		"build:web:dev": "bun run --cwd web build:dev",
 		"build:worker": "bun run --cwd worker build",
 		"check": "bun run --bun ultracite check",
+		"check:worker-bundle": "bun run build:worker && bun run --cwd worker cf deploy --prebuilt --dry-run",
 		"deploy": "bun run build && bun run --cwd worker deploy",
 		"deploy:cloudflare": "bun worker/scripts/cloudflare-deploy.ts",
 		"dev": "bun run --parallel dev:worker dev:preview",
