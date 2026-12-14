@@ -11,6 +11,11 @@ export default defineConfig({
 		domains: ["console.hotaisle.app"],
 		entrypoint: "./src/index.ts",
 		env: {
+			ATTRIBUTION_LIMIT: bindings.rateLimit({
+				namespace: "173240206",
+				simple: { limit: 60, period: 60 },
+			}),
+			ATTRIBUTION_QUEUE: bindings.queue({ name: "hotos-attribution" }),
 			API_BASE: bindings.text("https://admin.hotaisle.app/api"),
 			API_READ_RATE_LIMITER: bindings.rateLimit({
 				namespace: "173240203",

@@ -21,6 +21,8 @@
 //   Auth/API responses use no-store, and security headers also cover static assets.
 //   Cloudflare diagnostics are configured separately; never log credentials or request bodies.
 
+import { EVENT_PATH } from "../../shared/attribution";
+import { verifiedEvent, visitFrom } from "./attribution";
 import { emailLoginFingerprint } from "./email-login-fingerprint";
 import { historyKey } from "./history-key";
 import type { Credential, Env, TokenPair } from "./hotaisle";
@@ -206,6 +208,64 @@ async function withEmailSession(
 	return cookie ? withHeaders(response, { "Set-Cookie": cookie }) : response;
 }
 
+async function measureConsole(
+	req: Request,
+	env: Env,
+	url: URL,
+	origin: string | null
+) {
+	const visit = visitFrom(req);
+	if (req.method !== "POST" || origin !== url.origin || !visit || req.body) {
+		return fail(400, "Invalid attribution event.");
+	}
+	const kind = req.headers.get("X-Hot-Aisle-Event");
+	if (kind !== "console_loaded" && kind !== "launch_started") {
+		return fail(400, "Invalid attribution event.");
+	}
+	if (!(env.ATTRIBUTION_LIMIT && env.ATTRIBUTION_QUEUE)) {
+		return fail(503, "Attribution unavailable.");
+	}
+	const limited = await rateLimitResponse(
+		env.ATTRIBUTION_LIMIT,
+		env.SESSION_SECRET,
+		"attribution",
+		requestIp(req)
+	);
+	if (limited) {
+		return limited;
+	}
+	try {
+		await env.ATTRIBUTION_QUEUE.send({ v: 1, kind, visit, at: Date.now() });
+		return withHeaders(
+			new Response(null, {
+				status: 204,
+				headers: { "Cache-Control": "no-store" },
+			})
+		);
+	} catch {
+		return fail(503, "Attribution unavailable.");
+	}
+}
+
+async function sendVerifiedEvent(
+	env: Env,
+	req: Request,
+	path: string,
+	response: Response
+) {
+	if (!env.ATTRIBUTION_QUEUE) {
+		return;
+	}
+	try {
+		const event = await verifiedEvent(env, req, path, response);
+		if (event) {
+			await env.ATTRIBUTION_QUEUE.send(event);
+		}
+	} catch {
+		// Measurement must not interrupt authenticated API requests.
+	}
+}
+
 export default {
 	async fetch(req: Request, env: Env): Promise<Response> {
 		const url = new URL(req.url);
@@ -254,6 +314,9 @@ export default {
 				500,
 				"This Worker has no SESSION_SECRET. Set a secret of 32+ random characters in Cloudflare (locally, in .dev.vars)."
 			);
+		}
+		if (url.pathname === EVENT_PATH) {
+			return measureConsole(req, env, url, origin);
 		}
 		const authorization = req.headers.get("Authorization");
 		if (authorization !== null && area !== "auth") {
@@ -643,6 +706,7 @@ async function proxy(
 	if (r.status >= 300 && r.status < 400) {
 		return fail(502, "Unexpected upstream redirect.");
 	}
+	await sendVerifiedEvent(env, req, url.pathname, r);
 	const out = new Response(r.body, {
 		headers: {
 			"Cache-Control": "no-store",

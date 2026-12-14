@@ -14,6 +14,8 @@ export interface Env {
 	API_READ_RATE_LIMITER: RateLimit;
 	API_WRITE_RATE_LIMITER: RateLimit;
 	ASSETS: Fetcher;
+	ATTRIBUTION_LIMIT?: RateLimit;
+	ATTRIBUTION_QUEUE?: { send: (body: unknown) => Promise<void> };
 	AUTH_RATE_LIMITER: RateLimit;
 	EMAIL_LOGIN_EMAIL_RATE_LIMITER: RateLimit;
 	EMAIL_LOGIN_IP_RATE_LIMITER: RateLimit;
