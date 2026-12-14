@@ -1,4 +1,5 @@
 import { mountApp, showStartupError } from "./app/mount";
+import { captureAttribution } from "./lib/attribution";
 
 if (window.location.hostname === "preview.localhost") {
 	showStartupError(
@@ -7,5 +8,6 @@ if (window.location.hostname === "preview.localhost") {
 		)
 	);
 } else {
+	captureAttribution();
 	mountApp().catch(showStartupError);
 }

@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect } from "react";
 import type { Status } from "../lib/api";
 import { api } from "../lib/api";
+import { clearAttribution } from "../lib/attribution";
 import { historyVault } from "../lib/history-vault";
 import { keyVault } from "../lib/key-vault";
 
@@ -53,6 +54,7 @@ export function useSessionSync() {
 				return;
 			}
 			advanceSessionEpoch();
+			clearAttribution();
 			historyVault.lock();
 			keyVault.lock();
 			client.cancelQueries();
@@ -84,6 +86,7 @@ export function useSessionActions() {
 		mutationFn: api.signOut,
 		onMutate: () => {
 			advanceSessionEpoch();
+			clearAttribution();
 			historyVault.lock();
 			lockOtherTabs();
 			client.cancelQueries();

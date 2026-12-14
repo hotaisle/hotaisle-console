@@ -21,6 +21,7 @@ import {
 import { useSessionLifetime } from "../hooks/use-session-lifetime";
 import type { Status, Team, UserAccount } from "../lib/api";
 import { APIError, api } from "../lib/api";
+import { consoleReady } from "../lib/attribution";
 import { applyStatusMotion, applyTheme, usePrefs } from "../lib/prefs";
 import { browserSessionExpired } from "../lib/session-lifetime";
 import { NotFound } from "./not-found";
@@ -341,6 +342,11 @@ export function App() {
 		logout.mutate();
 	}, [logout.mutate]);
 	useSessionLifetime(session.data?.signed_in === true, sessionExpired);
+	useEffect(() => {
+		if (session.data) {
+			consoleReady(session.data.signed_in);
+		}
+	}, [session.data]);
 	useEffect(() => {
 		if (session.data?.signed_in && !browserSessionExpired()) {
 			setSessionEnded(false);

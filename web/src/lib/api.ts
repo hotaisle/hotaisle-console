@@ -7,6 +7,7 @@ import type {
 import { specsOf } from "../../../shared/availability";
 import type { MachineRef } from "../../../shared/machine-identity";
 import { machineAddress } from "../../../shared/machine-identity";
+import { clearAttribution, visitHeaders } from "./attribution";
 import type { AutoRebillSettings, AutoRebillStatus } from "./auto-rebill";
 import type { EmailSessionReply } from "./email-session";
 import {
@@ -228,6 +229,7 @@ async function call<T>(
 				? { Authorization: `Bearer ${apiKeyCredential(requestKey)}` }
 				: {}),
 			"X-Requested-With": "hotaisle-console",
+			...visitHeaders(method, path),
 			...(body === undefined ? {} : { "Content-Type": "application/json" }),
 		},
 		method,
@@ -477,6 +479,7 @@ export const api = {
 		return account;
 	},
 	signOut: async () => {
+		clearAttribution();
 		endBrowserSession();
 		historyVault.lock();
 		const localKey = keyVault.token() !== undefined;
