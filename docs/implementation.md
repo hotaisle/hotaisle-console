@@ -15,6 +15,24 @@ a quiet reload suggestion and its GitHub PR; it never reloads automatically. “
 build for the current page. Checks omit credentials, bypass the browser cache, and fail silently
 offline. Development and preview do not check production versions.
 
+## First-party rental attribution
+
+A tagged website visit can hand a short-lived random reference to the web console in a URL
+fragment. The console removes the fragment before routing and keeps the reference in tab session
+storage for at most two hours. Global Privacy Control, Do Not Track, browser automation, denied
+analytics storage, and sign-out disable or clear it. The browser sends the reference only to this
+Worker for console milestones, a successful account read, and server or VM creation. Other API
+requests and direct SSH commands carry no reference.
+
+The Worker accepts the account step only after an authenticated upstream response. It replaces
+the email with a purpose-separated HMAC key before sending the event to the private attribution
+queue. Raw emails, API credentials and response bodies stay out of the queue. The key changes
+if the Worker session secret rotates. For a successful server or VM creation, the Worker reads
+the top-level `deployment_id` from a copy of the API response. It sends only the validated UUID,
+product, visit reference and event metadata. The browser receives the original status and body.
+A missing ID or a failed measurement never triggers a second reservation request. Public campaign
+tags and a reference alone do not prove an ad click.
+
 ## Development
 
 Use Bun 1.4.4 and Node 26 LTS:

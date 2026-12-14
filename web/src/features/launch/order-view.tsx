@@ -6,6 +6,7 @@ import { useToast } from "../../components/ui/toast";
 import { useShortcuts } from "../../hooks/use-shortcut";
 import type { APIError, Balance, Offer, SSHKey, Team, VM } from "../../lib/api";
 import { api } from "../../lib/api";
+import { recordStep } from "../../lib/attribution";
 import { hoursOr, money } from "../../lib/format";
 import type { Image } from "../../lib/prefs";
 import { VLLM_URL } from "../../lib/prefs";
@@ -71,6 +72,9 @@ export function OrderView({
 		? selectedOffer(sizes, { count: fallbackCount })
 		: requestedSize;
 	const requestedCount = useRef<number>(undefined);
+	useEffect(() => {
+		recordStep("launch_started");
+	}, []);
 	useEffect(() => {
 		if (!fallbackCount) {
 			requestedCount.current = undefined;
