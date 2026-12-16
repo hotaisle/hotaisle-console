@@ -1,3 +1,4 @@
+import { isValidSessionId } from "./client-peer";
 import type { TokenPair } from "./hotaisle";
 import { isTokenPair } from "./hotaisle";
 
@@ -14,10 +15,19 @@ export interface Session {
 	ended?: true;
 	/** Absolute cookie deadline; renewal never extends the logical session. */
 	exp: number;
+	/** Opaque per-session identifier sent with signed upstream peer attribution. */
+	id?: string;
 	kind?: "email";
 	pair?: TokenPair;
 	pending?: { ticket: string; email: string; expires_at: string };
 	v: 2;
+}
+
+export function newSessionId(): string {
+	const bytes = crypto.getRandomValues(new Uint8Array(16));
+	return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join(
+		""
+	);
 }
 
 export const COOKIE = "hai_session";
@@ -129,6 +139,7 @@ export async function readSession(
 		s?.v !== 2 ||
 		!Number.isFinite(s.exp) ||
 		s.exp <= Date.now() ||
+		(s.id !== undefined && !isValidSessionId(s.id)) ||
 		(s.pair && (!isTokenPair(s.pair) || s.kind !== "email")) ||
 		!(s.pair || s.pending) ||
 		(s.pair && s.pending)

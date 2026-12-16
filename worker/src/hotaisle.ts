@@ -1,3 +1,5 @@
+import type { PeerAttribution } from "./client-peer";
+import { CLIENT_PEER_HEADER, clientPeerHeader } from "./client-peer";
 import {
 	EMAIL_LOGIN_PATH,
 	EmailLoginSigningError,
@@ -56,7 +58,7 @@ export async function upstream(
 	env: Env,
 	method: string,
 	path: string,
-	opts: { cred?: Credential; body?: unknown } = {}
+	opts: { body?: unknown; cred?: Credential; peer?: PeerAttribution } = {}
 ): Promise<Response> {
 	const headers: Record<string, string> = {
 		Accept: "application/json",
@@ -78,6 +80,17 @@ export async function upstream(
 			)
 		);
 	}
+	const peer = await clientPeerHeader({
+		authorization: headers.Authorization,
+		clientIp: opts.peer?.clientIp,
+		method,
+		privateKey: env.EMAIL_LOGIN_SIGNING_KEY,
+		sessionId: opts.peer?.sessionId,
+		target,
+	});
+	if (peer) {
+		headers[CLIENT_PEER_HEADER] = peer;
+	}
 	const response = await send(env, target, {
 		body,
 		headers,
@@ -98,7 +111,8 @@ export interface Who {
 /** Who a credential belongs to, or why it can't be used. */
 export async function whoIs(
 	env: Env,
-	cred: Credential
+	cred: Credential,
+	peer?: PeerAttribution
 ): Promise<
 	| { ok: true; who: Who; body: string }
 	| { ok: false; status: number; message: string }
@@ -106,7 +120,7 @@ export async function whoIs(
 	let r: Response;
 	let body: string;
 	try {
-		r = await upstream(env, "GET", "/user/", { cred });
+		r = await upstream(env, "GET", "/user/", { cred, peer });
 		body = await r.text();
 	} catch {
 		return {
@@ -172,7 +186,8 @@ export interface EmailLoginStart {
 
 export async function startEmailLogin(
 	env: Env,
-	email: string
+	email: string,
+	peer?: PeerAttribution
 ): Promise<
 	| { ok: true; start: EmailLoginStart }
 	| { ok: false; status: number; message: string }
@@ -180,7 +195,10 @@ export async function startEmailLogin(
 	let r: Response;
 	let text: string;
 	try {
-		r = await upstream(env, "POST", EMAIL_LOGIN_PATH, { body: { email } });
+		r = await upstream(env, "POST", EMAIL_LOGIN_PATH, {
+			body: { email },
+			peer,
+		});
 		text = await r.text();
 	} catch (e) {
 		return {
@@ -223,12 +241,14 @@ export async function startEmailLogin(
 /** Waits (up to about 20 seconds) for the emailed link to be approved. */
 export async function waitEmailLogin(
 	env: Env,
-	ticket: string
+	ticket: string,
+	peer?: PeerAttribution
 ): Promise<"approved" | "waiting" | { failed: string }> {
 	let r: Response;
 	try {
 		r = await upstream(env, "POST", EMAIL_WAIT, {
 			body: { claim_ticket: ticket },
+			peer,
 		});
 	} catch {
 		return { failed: "Could not reach the Hot Aisle API." };
@@ -340,11 +360,13 @@ function parseTokenPair(
 /** A single-use exchange is never retried, even if its response is lost or malformed. */
 export async function completeEmailLogin(
 	env: Env,
-	ticket: string
+	ticket: string,
+	peer?: PeerAttribution
 ): Promise<TokenPair | { failed: string }> {
 	try {
 		const response = await upstream(env, "POST", EMAIL_COMPLETE, {
 			body: { claim_ticket: ticket },
+			peer,
 		});
 		const pair =
 			response.status === 200
@@ -360,19 +382,32 @@ export async function completeEmailLogin(
 
 export async function refreshEmailSession(
 	env: Env,
-	previous: TokenPair
+	previous: TokenPair,
+	peer?: PeerAttribution
 ): Promise<TokenPair | undefined> {
 	try {
-		const response = await send(env, `${apiBase(env)}/auth/token/`, {
+		const target = `${apiBase(env)}/auth/token/`;
+		const headers: Record<string, string> = {
+			Accept: "application/json",
+			"Content-Type": "application/x-www-form-urlencoded",
+			"User-Agent": UA(env),
+		};
+		const peerHeader = await clientPeerHeader({
+			clientIp: peer?.clientIp,
+			method: "POST",
+			privateKey: env.EMAIL_LOGIN_SIGNING_KEY,
+			sessionId: peer?.sessionId,
+			target,
+		});
+		if (peerHeader) {
+			headers[CLIENT_PEER_HEADER] = peerHeader;
+		}
+		const response = await send(env, target, {
 			body: new URLSearchParams({
 				grant_type: "refresh_token",
 				refresh_token: previous.refreshToken,
 			}).toString(),
-			headers: {
-				Accept: "application/json",
-				"Content-Type": "application/x-www-form-urlencoded",
-				"User-Agent": UA(env),
-			},
+			headers,
 			method: "POST",
 			redirect: "manual",
 		});
@@ -386,11 +421,13 @@ export async function refreshEmailSession(
 
 export async function logoutEmailSession(
 	env: Env,
-	refreshToken: string
+	refreshToken: string,
+	peer?: PeerAttribution
 ): Promise<boolean> {
 	try {
 		const response = await upstream(env, "POST", "/auth/logout/", {
 			body: { refresh_token: refreshToken },
+			peer,
 		});
 		return response.status === 204;
 	} catch {

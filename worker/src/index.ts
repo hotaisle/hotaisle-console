@@ -23,6 +23,8 @@
 
 import { EVENT_PATH } from "../../shared/attribution";
 import { verifiedEvent, visitFrom } from "./attribution";
+import type { PeerAttribution } from "./client-peer";
+import { CLIENT_PEER_HEADER, clientPeerHeader } from "./client-peer";
 import { emailLoginFingerprint } from "./email-login-fingerprint";
 import { historyKey } from "./history-key";
 import type { Credential, Env, TokenPair } from "./hotaisle";
@@ -39,7 +41,7 @@ import {
 } from "./hotaisle";
 import { allowRate, requestIp } from "./rate-limit";
 import type { Session } from "./session";
-import { readSession, sessionCookie } from "./session";
+import { newSessionId, readSession, sessionCookie } from "./session";
 
 const TOKEN_SCHEME_PATTERN = /^(?:Bearer|Token)\s+/iu;
 const WHITESPACE_PATTERN = /\s/u;
@@ -169,8 +171,13 @@ function isAuthenticatedSession(
 	);
 }
 
+function peerFor(req: Request, sessionId?: string): PeerAttribution {
+	return { clientIp: req.headers.get("CF-Connecting-IP"), sessionId };
+}
+
 /** Browser Web Locks serialize cookie exchanges; no per-isolate mutex can do so. */
 async function withEmailSession(
+	req: Request,
 	env: Env,
 	session: Session | undefined,
 	request: (
@@ -182,14 +189,20 @@ async function withEmailSession(
 	if (!isAuthenticatedSession(session, now)) {
 		return fail(401, "Sign in again.", { "X-Session-Ended": "true" });
 	}
+	const sessionIdField = session.id ? { id: session.id } : {};
 	let { pair } = session;
 	let cookie: string | undefined;
 	if (nextSessionCheckIn(pair, now) === 0) {
-		const refreshed = await refreshEmailSession(env, pair);
+		const refreshed = await refreshEmailSession(
+			env,
+			pair,
+			peerFor(req, session.id)
+		);
 		if (!refreshed) {
 			return fail(401, "This sign-in ended. Sign in again.", {
 				"Set-Cookie": await sessionCookie(env.SESSION_SECRET, {
 					ended: true,
+					...sessionIdField,
 					kind: "email",
 					pair,
 				}),
@@ -197,7 +210,11 @@ async function withEmailSession(
 			});
 		}
 		pair = refreshed;
-		cookie = await sessionCookie(env.SESSION_SECRET, { kind: "email", pair });
+		cookie = await sessionCookie(env.SESSION_SECRET, {
+			...sessionIdField,
+			kind: "email",
+			pair,
+		});
 	}
 	let response: Response;
 	try {
@@ -327,8 +344,8 @@ export default {
 			return auth(req, env, url, session);
 		}
 		if (area === "api") {
-			return withEmailSession(env, session, (credential) =>
-				proxy(req, env, url, credential)
+			return withEmailSession(req, env, session, (credential) =>
+				proxy(req, env, url, credential, session?.id)
 			);
 		}
 		return fail(404, "not found");
@@ -360,7 +377,7 @@ async function auth(
 			if (limited) {
 				return limited;
 			}
-			return await withEmailSession(env, session, (_, pair) =>
+			return await withEmailSession(req, env, session, (_, pair) =>
 				json(
 					{ check_session_in_ms: nextSessionCheckIn(pair, Date.now()) },
 					200,
@@ -373,7 +390,7 @@ async function auth(
 		case "POST /auth/email/wait":
 			return await authPostAuthEmailWait(req, env, session);
 		case "POST /auth/signout":
-			return await authPostAuthSignout(env, session);
+			return await authPostAuthSignout(req, env, session);
 		default:
 			return fail(404, "not found");
 	}
@@ -387,8 +404,8 @@ async function authPostHistoryKey(
 ) {
 	const header = req.headers.get("Authorization");
 	if (header === null) {
-		return await withEmailSession(env, session, (sessionCredential) =>
-			historyKeyResponse(req, env, url, sessionCredential)
+		return await withEmailSession(req, env, session, (sessionCredential) =>
+			historyKeyResponse(req, env, url, sessionCredential, session?.id)
 		);
 	}
 	const credential = keyFromHeader(header);
@@ -402,7 +419,8 @@ async function historyKeyResponse(
 	req: Request,
 	env: Env,
 	url: URL,
-	credential: Credential
+	credential: Credential,
+	sessionId?: string
 ) {
 	const limited = await rateLimitResponse(
 		env.AUTH_RATE_LIMITER,
@@ -413,7 +431,7 @@ async function historyKeyResponse(
 	if (limited) {
 		return limited;
 	}
-	const who = await whoIs(env, credential);
+	const who = await whoIs(env, credential, peerFor(req, sessionId));
 	if (!who.ok) {
 		return fail(who.status, "Sign in again to unlock browser history.");
 	}
@@ -476,7 +494,7 @@ async function authGetAuthKey(req: Request, env: Env) {
 	if (limited) {
 		return limited;
 	}
-	const who = await whoIs(env, credential);
+	const who = await whoIs(env, credential, peerFor(req));
 	if (!who.ok) {
 		return fail(who.status, "Hot Aisle did not accept this API key.");
 	}
@@ -524,9 +542,14 @@ async function authPostAuthEmailStart(
 	if (emailLimit) {
 		return emailLimit;
 	}
+	const previousSessionId = session?.id ? { id: session.id } : {};
 	if (
 		session?.pair &&
-		!(await logoutEmailSession(env, session.pair.refreshToken))
+		!(await logoutEmailSession(
+			env,
+			session.pair.refreshToken,
+			peerFor(req, session.id)
+		))
 	) {
 		return fail(
 			502,
@@ -534,6 +557,7 @@ async function authPostAuthEmailStart(
 			{
 				"Set-Cookie": await sessionCookie(env.SESSION_SECRET, {
 					ended: true,
+					...previousSessionId,
 					kind: "email",
 					pair: session.pair,
 				}),
@@ -541,7 +565,8 @@ async function authPostAuthEmailStart(
 			}
 		);
 	}
-	const r = await startEmailLogin(env, email);
+	const sessionId = newSessionId();
+	const r = await startEmailLogin(env, email, peerFor(req, sessionId));
 	if (!r.ok) {
 		return fail(
 			r.status,
@@ -550,6 +575,7 @@ async function authPostAuthEmailStart(
 				? {
 						"Set-Cookie": await sessionCookie(env.SESSION_SECRET, {
 							ended: true,
+							...previousSessionId,
 							kind: "email",
 							pair: session.pair,
 						}),
@@ -575,7 +601,11 @@ async function authPostAuthEmailStart(
 		},
 		200,
 		{
-			"Set-Cookie": await sessionCookie(env.SESSION_SECRET, { pending }, days),
+			"Set-Cookie": await sessionCookie(
+				env.SESSION_SECRET,
+				{ id: sessionId, pending },
+				days
+			),
 		}
 	);
 }
@@ -601,15 +631,17 @@ async function authPostAuthEmailWait(
 	if (limited) {
 		return limited;
 	}
+	const sessionId = session.id ?? newSessionId();
+	const peer = peerFor(req, sessionId);
 	// Hot Aisle holds this request for up to 20 seconds while the link isn't approved yet
-	const w = await waitEmailLogin(env, p.ticket);
+	const w = await waitEmailLogin(env, p.ticket, peer);
 	if (w === "waiting") {
 		return json({ done: false });
 	}
 	if (typeof w === "object") {
 		return fail(410, w.failed);
 	}
-	const c = await completeEmailLogin(env, p.ticket);
+	const c = await completeEmailLogin(env, p.ticket, peer);
 	if ("failed" in c) {
 		return fail(410, c.failed, {
 			"Set-Cookie": await sessionCookie(env.SESSION_SECRET, undefined),
@@ -617,33 +649,44 @@ async function authPostAuthEmailWait(
 		});
 	}
 	const cred: Credential = { kind: "email", token: c.accessToken };
-	const who = await whoIs(env, cred);
+	const who = await whoIs(env, cred, peer);
 	if (!who.ok) {
-		const revoked = await logoutEmailSession(env, c.refreshToken);
+		const revoked = await logoutEmailSession(env, c.refreshToken, peer);
 		return fail(who.status, "Could not verify this sign-in. Sign in again.", {
 			"Set-Cookie": await sessionCookie(
 				env.SESSION_SECRET,
-				revoked ? undefined : { ended: true, kind: "email", pair: c }
+				revoked
+					? undefined
+					: { ended: true, id: sessionId, kind: "email", pair: c }
 			),
 			"X-Session-Ended": "true",
 		});
 	}
 	return json({ done: true, teams: who.who.teams, user: who.who.user }, 200, {
 		"Set-Cookie": await sessionCookie(env.SESSION_SECRET, {
+			id: sessionId,
 			kind: "email",
 			pair: c,
 		}),
 	});
 }
 
-async function authPostAuthSignout(env: Env, session: Session | undefined) {
+async function authPostAuthSignout(
+	req: Request,
+	env: Env,
+	session: Session | undefined
+) {
 	const headers = {
 		"Set-Cookie": await sessionCookie(env.SESSION_SECRET, undefined),
 		"X-Session-Ended": "true",
 	};
 	if (
 		session?.pair &&
-		!(await logoutEmailSession(env, session.pair.refreshToken))
+		!(await logoutEmailSession(
+			env,
+			session.pair.refreshToken,
+			peerFor(req, session.id)
+		))
 	) {
 		return fail(
 			502,
@@ -662,7 +705,8 @@ async function proxy(
 	req: Request,
 	env: Env,
 	url: URL,
-	cred: Credential
+	cred: Credential,
+	sessionId?: string
 ): Promise<Response> {
 	const path = url.pathname.slice("/api".length) + url.search;
 	const read = req.method === "GET" || req.method === "HEAD";
@@ -688,13 +732,25 @@ async function proxy(
 		headers.set(k, v);
 	}
 	headers.set("User-Agent", `hotaisle-console/${env.VERSION ?? "dev"}`);
+	const target = apiBase(env) + path;
+	const peer = await clientPeerHeader({
+		authorization: headers.get("Authorization"),
+		clientIp: req.headers.get("CF-Connecting-IP"),
+		method: req.method,
+		privateKey: env.EMAIL_LOGIN_SIGNING_KEY,
+		sessionId,
+		target,
+	});
+	if (peer) {
+		headers.set(CLIENT_PEER_HEADER, peer);
+	}
 	let r: Response;
 	try {
 		const body = read ? undefined : await readBody(req, MAX_API_BODY_BYTES);
 		if (body === null) {
 			return fail(413, "API request body is too large.");
 		}
-		r = await send(env, apiBase(env) + path, {
+		r = await send(env, target, {
 			body,
 			headers,
 			method: req.method,
