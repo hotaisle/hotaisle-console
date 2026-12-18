@@ -17,10 +17,12 @@ offline. Development and preview do not check production versions.
 
 ## First-party rental attribution
 
-A tagged website visit can hand a short-lived random reference to the web console in a URL
-fragment. The console removes the fragment before routing and keeps the reference in tab session
-storage for at most two hours. Global Privacy Control, Do Not Track, browser automation, denied
-analytics storage, and sign-out disable or clear it. The browser sends the reference only to this
+A tagged website visit can hand a random reference to the web console in a URL fragment.
+The console removes the fragment before routing. The latest handoff replaces the previous
+reference in first-party local storage. It has no time limit and can survive a browser restart.
+Sign-out clears it. A sign-in in another tab stops the locked tab from using the reference.
+Global Privacy Control, Do Not Track, browser automation, denied analytics and unavailable
+storage disable measurement. Clearing site data removes the reference. The browser sends the reference only to this
 Worker for console milestones, a successful account read, and server or VM creation. Other API
 requests and direct SSH commands carry no reference.
 
