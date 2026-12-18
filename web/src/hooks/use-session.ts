@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect } from "react";
 import type { Status } from "../lib/api";
 import { api } from "../lib/api";
-import { clearAttribution } from "../lib/attribution";
+import { clearAttribution, lockTabAttribution } from "../lib/attribution";
 import { historyVault } from "../lib/history-vault";
 import { keyVault } from "../lib/key-vault";
 
@@ -16,7 +16,7 @@ const advanceSessionEpoch = () => {
 	sessionEpoch += 1;
 };
 
-function lockOtherTabs() {
+function lockOtherTabs(reason: "connected" | "logout") {
 	if (
 		import.meta.env.MODE === "preview" ||
 		typeof BroadcastChannel === "undefined"
@@ -24,7 +24,7 @@ function lockOtherTabs() {
 		return;
 	}
 	const channel = new BroadcastChannel(CHANNEL);
-	channel.postMessage({ sender: TAB_ID, type: "lock" });
+	channel.postMessage({ sender: TAB_ID, type: "lock", reason });
 	channel.close();
 }
 
@@ -54,7 +54,11 @@ export function useSessionSync() {
 				return;
 			}
 			advanceSessionEpoch();
-			clearAttribution();
+			if ("reason" in message && message.reason === "connected") {
+				lockTabAttribution();
+			} else {
+				clearAttribution();
+			}
 			historyVault.lock();
 			keyVault.lock();
 			client.cancelQueries();
@@ -75,7 +79,7 @@ export function useSessionActions() {
 	const connected = useCallback(async () => {
 		advanceSessionEpoch();
 		historyVault.lock();
-		lockOtherTabs();
+		lockOtherTabs("connected");
 		client.removeQueries({
 			predicate: (query) =>
 				query.queryKey[0] !== "auth" || query.queryKey[1] !== "status",
@@ -88,7 +92,7 @@ export function useSessionActions() {
 			advanceSessionEpoch();
 			clearAttribution();
 			historyVault.lock();
-			lockOtherTabs();
+			lockOtherTabs("logout");
 			client.cancelQueries();
 			client.setQueryData<Status>(STATUS_KEY, (previous) => ({
 				email_login: previous?.email_login ?? true,

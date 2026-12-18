@@ -2,6 +2,11 @@ import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { queryWrapper } from "../../test/render";
 import { api } from "../lib/api";
+import {
+	captureAttribution,
+	clearAttribution,
+	visitHeaders,
+} from "../lib/attribution";
 import { historyVault } from "../lib/history-vault";
 import { keyVault } from "../lib/key-vault";
 import {
@@ -33,6 +38,41 @@ beforeEach(() => {
 	vi.stubGlobal("BroadcastChannel", FixtureChannel);
 });
 describe("history session lock signals", () => {
+	it("keeps the new tab's attribution on sign-in but clears it on sign-out", () => {
+		const { Wrapper } = queryWrapper();
+		vi.stubGlobal("location", {
+			hostname: "console.hotaisle.app",
+			pathname: "/",
+			hash: "",
+		});
+		const key = "hotaisle-console:attribution-v1";
+		const visit = "f".repeat(32);
+		localStorage.setItem(key, visit);
+		captureAttribution();
+		renderHook(() => useSessionSync(), { wrapper: Wrapper });
+		const other = new FixtureChannel();
+		try {
+			expect(visitHeaders("GET", "/api/user/")).toEqual({
+				"X-Hot-Aisle-Visit": visit,
+			});
+			act(() =>
+				other.postMessage({
+					type: "lock",
+					sender: "new-tab",
+					reason: "connected",
+				})
+			);
+			expect(visitHeaders("GET", "/api/user/")).toEqual({});
+			expect(localStorage.getItem(key)).toBe(visit);
+			act(() =>
+				other.postMessage({ type: "lock", sender: "new-tab", reason: "logout" })
+			);
+			expect(localStorage.getItem(key)).toBeNull();
+		} finally {
+			other.close();
+			clearAttribution();
+		}
+	});
 	it("ignores its own sign-in broadcast, and locks memory and private caches on another tab's signal", async () => {
 		const { Wrapper, client } = queryWrapper();
 		vi.spyOn(api, "status").mockResolvedValue({

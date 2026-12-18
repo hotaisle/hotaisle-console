@@ -7,7 +7,8 @@ import {
 } from "../../../shared/attribution";
 
 const STORAGE = "hotaisle-console:attribution-v1";
-const MAX_AGE = 2 * 60 * 60 * 1000;
+let activeVisit: string | null = null;
+let locked = false;
 const sent = new Set<string>();
 let sawSignedOut = false;
 
@@ -26,51 +27,98 @@ function canMeasure() {
 	}
 }
 
+function selectVisit(visit: string | null) {
+	if (visit !== activeVisit) {
+		sent.clear();
+		sawSignedOut = false;
+		activeVisit = visit;
+	}
+	return visit;
+}
+
+// A sign-in elsewhere locks this tab. It must not delete the signing-in tab’s handoff.
+export function lockTabAttribution() {
+	locked = true;
+	selectVisit(null);
+}
+
 export function clearAttribution() {
-	sent.clear();
-	sawSignedOut = false;
+	selectVisit(null);
 	try {
+		localStorage.removeItem(STORAGE);
 		sessionStorage.removeItem(STORAGE);
 	} catch {
 		// Storage can be unavailable in privacy mode.
 	}
 }
 
+function migrateTabVisit() {
+	const old = sessionStorage.getItem(STORAGE);
+	if (!old) {
+		return;
+	}
+	sessionStorage.removeItem(STORAGE);
+	if (localStorage.getItem(STORAGE) !== null) {
+		return;
+	}
+	const data: unknown = JSON.parse(old);
+	if (
+		data &&
+		typeof data === "object" &&
+		"visit" in data &&
+		typeof data.visit === "string" &&
+		VISIT_PATTERN.test(data.visit) &&
+		"expires" in data &&
+		typeof data.expires === "number" &&
+		Number.isSafeInteger(data.expires) &&
+		data.expires > Date.now()
+	) {
+		localStorage.setItem(STORAGE, data.visit);
+	}
+}
+
 export function captureAttribution() {
-	if (location.pathname === "/" && location.hash.startsWith("#ref=")) {
-		const visit = location.hash.slice(5);
+	locked = false;
+	const handoff =
+		location.pathname === "/" && location.hash.startsWith("#ref=");
+	const visit = location.hash.slice(5);
+	if (handoff) {
 		history.replaceState(
 			history.state,
 			"",
 			location.pathname + location.search
 		);
-		if (VISIT_PATTERN.test(visit) && canMeasure()) {
-			try {
-				sessionStorage.setItem(
-					STORAGE,
-					JSON.stringify({ visit, expires: Date.now() + MAX_AGE })
-				);
-			} catch {
-				// The console still opens normally.
-			}
+	}
+	if (!canMeasure()) {
+		clearAttribution();
+		return;
+	}
+	try {
+		if (!handoff) {
+			migrateTabVisit();
+			return;
 		}
+		clearAttribution();
+		if (VISIT_PATTERN.test(visit)) {
+			localStorage.setItem(STORAGE, visit);
+		}
+	} catch {
+		// Malformed legacy data and unavailable storage must not block the console.
 	}
 }
 
-function currentVisit() {
+function currentVisit(): string | null {
 	if (!canMeasure()) {
 		clearAttribution();
 		return null;
 	}
+	if (locked) {
+		return null;
+	}
 	try {
-		const data = JSON.parse(sessionStorage.getItem(STORAGE) ?? "null");
-		if (
-			data &&
-			VISIT_PATTERN.test(data.visit) &&
-			Number.isSafeInteger(data.expires) &&
-			Date.now() < data.expires
-		) {
-			return data.visit as string;
+		const visit = localStorage.getItem(STORAGE);
+		if (visit === null || VISIT_PATTERN.test(visit)) {
+			return selectVisit(visit);
 		}
 	} catch {
 		// Ignore malformed or unavailable storage.
@@ -83,21 +131,17 @@ export function visitHeaders(
 	method: string,
 	path: string
 ): Record<string, string> {
+	const account = method === "GET" && path === ACCOUNT_PATH;
+	if (!(account || (method === "POST" && CREATE_RENTAL.test(path)))) {
+		return {};
+	}
 	const visit = currentVisit();
-	if (
-		!(
-			visit &&
-			((method === "GET" && path === ACCOUNT_PATH) ||
-				(method === "POST" && CREATE_RENTAL.test(path)))
-		)
-	) {
+	if (visit === null) {
 		return {};
 	}
 	return {
 		[VISIT_HEADER]: visit,
-		...(method === "GET" && path === ACCOUNT_PATH && sawSignedOut
-			? { "X-Hot-Aisle-Sign-In": "1" }
-			: {}),
+		...(account && sawSignedOut ? { "X-Hot-Aisle-Sign-In": "1" } : {}),
 	};
 }
 
@@ -121,7 +165,7 @@ export function recordStep(kind: "console_loaded" | "launch_started") {
 }
 
 export function consoleReady(signedIn: boolean) {
-	if (!signedIn) {
+	if (!signedIn && currentVisit()) {
 		sawSignedOut = true;
 	}
 	recordStep("console_loaded");
