@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Form } from "../../components/forms/form";
 import { FormError } from "../../components/forms/form-error";
 import { useAppForm } from "../../components/forms/use-app-form";
@@ -14,6 +14,7 @@ export function EmailSignIn({
 }) {
 	const client = useQueryClient();
 	const [error, setError] = useState("");
+	const privacyId = useId();
 	const form = useAppForm({
 		defaultValues: { email: "" },
 		onSubmit: async ({ value }) => {
@@ -38,6 +39,7 @@ export function EmailSignIn({
 					<form.AppField name="email">
 						{(field) => (
 							<field.TextField
+								aria-describedby={privacyId}
 								autoCapitalize="none"
 								autoComplete="email"
 								autoCorrect="off"
@@ -56,6 +58,15 @@ export function EmailSignIn({
 				</div>
 				<FormError message={error} />
 			</Form>
+			<p className="hint">
+				<span id={privacyId}>
+					We use this address only for transactional emails, never for marketing
+					or spam.
+				</span>{" "}
+				<a href="https://hotaisle.xyz/policies/privacy-policy">
+					Privacy Policy
+				</a>
+			</p>
 		</>
 	);
 }

@@ -168,6 +168,11 @@
 	font-size: 15px;
 	line-height: 1.6;
 }
+.auth-content .hint a {
+	color: var(--ink-2);
+	white-space: nowrap;
+	text-underline-offset: 3px;
+}
 .auth-content .passphrase-feedback {
 	font-weight: 500;
 	line-height: 1.5;
