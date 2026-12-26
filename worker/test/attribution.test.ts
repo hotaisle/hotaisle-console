@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import type { Env } from "../src/hotaisle";
 import entrypoint from "../src/index";
-import { env } from "./runtime";
+import { env, worker } from "./runtime";
 
 const origin = "https://ui.test";
 const visit = "a".repeat(32);
@@ -187,6 +187,21 @@ test.each([
 	}
 );
 
+test("accepts an empty console load POST across the Worker boundary", async () => {
+	const response = await worker.default.fetch(`${origin}/api/attribution`, {
+		method: "POST",
+		headers: {
+			Origin: origin,
+			"Content-Length": "0",
+			"X-Requested-With": "hotaisle-console",
+			"X-Hot-Aisle-Visit": visit,
+			"X-Hot-Aisle-Event": "console_loaded",
+		},
+		body: "",
+	});
+	expect(response.status).toBe(204);
+});
+
 test("accepts only same-origin, bounded console milestones", async () => {
 	const events: unknown[] = [];
 	const testEnv: Env = {
@@ -201,9 +216,10 @@ test("accepts only same-origin, bounded console milestones", async () => {
 			},
 		},
 	};
-	const send = (headers: Record<string, string>) =>
+	const send = (headers: Record<string, string>, body?: string) =>
 		entrypoint.fetch(
 			new Request(`${origin}/api/attribution`, {
+				body,
 				method: "POST",
 				headers: {
 					"X-Requested-With": "hotaisle-console",
@@ -224,5 +240,18 @@ test("accepts only same-origin, bounded console milestones", async () => {
 		(await send({ Origin: origin, "X-Hot-Aisle-Event": "console_loaded" }))
 			.status
 	).toBe(204);
-	expect(events).toMatchObject([{ kind: "console_loaded", visit }]);
+	const milestone = { Origin: origin, "X-Hot-Aisle-Event": "launch_started" };
+	expect((await send(milestone, "x")).status).toBe(400);
+	expect(
+		(await send({ ...milestone, Origin: "https://other.test" }, "")).status
+	).toBe(403);
+	expect((await send({ ...milestone, "Sec-GPC": "1" }, "")).status).toBe(400);
+	// A browser POST with Content-Length: 0 can arrive as a non-null, empty stream.
+	expect((await send({ ...milestone, "Content-Length": "0" }, "")).status).toBe(
+		204
+	);
+	expect(events).toMatchObject([
+		{ kind: "console_loaded", visit },
+		{ kind: "launch_started", visit },
+	]);
 });
