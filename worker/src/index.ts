@@ -232,11 +232,15 @@ async function measureConsole(
 	origin: string | null
 ) {
 	const visit = visitFrom(req);
-	if (req.method !== "POST" || origin !== url.origin || !visit || req.body) {
+	if (req.method !== "POST" || origin !== url.origin || !visit) {
 		return fail(400, "Invalid attribution event.");
 	}
 	const kind = req.headers.get("X-Hot-Aisle-Event");
 	if (kind !== "console_loaded" && kind !== "launch_started") {
+		return fail(400, "Invalid attribution event.");
+	}
+	// Workers can expose a stream for Content-Length: 0. Reject actual payload bytes.
+	if (req.body && (await readBody(req, 0).catch(() => null)) === null) {
 		return fail(400, "Invalid attribution event.");
 	}
 	if (!(env.ATTRIBUTION_LIMIT && env.ATTRIBUTION_QUEUE)) {
