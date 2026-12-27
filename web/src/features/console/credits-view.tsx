@@ -73,7 +73,7 @@ function CreditsContent({
 }: CreditsViewProps) {
 	const rebill = useAutoRebill(team);
 	const checking = loading || rebill.status.isPending;
-	const [wantAutopay, setWantAutopay] = useState<boolean | null>(null);
+	const [wantAutopay, setWantAutopay] = useState(false);
 	const checkout = useMutation({
 		mutationFn: async (cents: number) => {
 			const session = await api.buyCredits(team, cents);
@@ -81,19 +81,8 @@ function CreditsContent({
 		},
 	});
 
-	const { data } = rebill.status;
-	const canEnableHere = canConfigureInCheckout(data);
-	if (!checking && wantAutopay === null) {
-		// Pick the initial mode once, not again when the balance or status refreshes.
-		setWantAutopay(
-			balanceCents === 0 &&
-				canEnableHere &&
-				!data?.problem &&
-				!data?.last_invoice &&
-				!rebill.previousSettings
-		);
-	}
-	const autopayActive = canEnableHere && wantAutopay === true;
+	const autopayActive =
+		wantAutopay && canConfigureInCheckout(rebill.status.data);
 	const panelBack = editingAutopay
 		? {
 				...back,
