@@ -37,7 +37,7 @@ describe("credits checkout", () => {
 		rerender(<CreditsView {...props} balanceCents={12_345} />);
 		expect(header.getByText("Balance")).toHaveTextContent("Balance $123.45");
 	});
-	it("defaults to autopay for a zero balance without starting checkout", async () => {
+	it("requires opting in to autopay even at a zero balance", async () => {
 		const setup = vi.spyOn(api, "setupAutoRebill");
 		const buy = vi.spyOn(api, "buyCredits");
 		const user = userEvent.setup();
@@ -54,19 +54,19 @@ describe("credits checkout", () => {
 
 		rerender(<CreditsView {...props} balanceCents={0} />);
 		const toggle = await screen.findByRole("switch", { name: SET_UP_AUTOPAY });
+		expect(toggle).not.toBeChecked();
+		expect(
+			screen.getByRole("button", { name: CHECKOUT_PATTERN })
+		).toBeVisible();
+
+		await user.click(toggle);
+		await act(() => client.invalidateQueries(autoRebillQuery("lab")));
 		expect(toggle).toBeChecked();
 		expect(
 			screen.getByRole("button", { name: "Set up autopay on Stripe" })
 		).toBeVisible();
 		expect(setup).not.toHaveBeenCalled();
 		expect(buy).not.toHaveBeenCalled();
-
-		await user.click(toggle);
-		await act(() => client.invalidateQueries(autoRebillQuery("lab")));
-		expect(toggle).not.toBeChecked();
-		expect(
-			screen.getByRole("button", { name: CHECKOUT_PATTERN })
-		).toBeVisible();
 	});
 	it("does not switch a one-time checkout to autopay when the balance drops to zero", async () => {
 		const props = {

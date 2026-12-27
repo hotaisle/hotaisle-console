@@ -460,8 +460,8 @@ Add credits shows the minimum beside the custom amount: $20 for a one-time purch
 autopay. Credits do not reserve a machine. A capacity notice appears only when availability is confirmed
 empty and the team has no provisioned machines; loading or failed requests do not imply a shortage.
 Billing amounts accept up to two decimal places. Invalid values are highlighted and explained next to the field.
-Add credits reserves room for the Autopay setup row while checking its status and keeps the
-one-time checkout form usable while it loads. A divider separates Autopay from the amount selector,
+Add credits defaults to a one-time top-up, even when the balance is $0. Turn on **Set up autopay**
+to choose a balance trigger and monthly cap. A divider separates Autopay from the amount selector,
 labeled **Top-up amount** for one-time credits and **Autopay amount** when setting up Autopay.
 The Add credits Back control returns to the page that opened checkout, preserving launch choices in
 the URL. A direct checkout link goes back to the same team's machine page.
