@@ -40,6 +40,7 @@ test("removes the handoff fragment, limits propagation to account and create req
 		"X-Hot-Aisle-Visit": visit,
 	});
 	expect(visitHeaders("POST", "/api/teams/lab/virtual_machines/")).toEqual({
+		"X-Hot-Aisle-Measure": "1",
 		"X-Hot-Aisle-Visit": visit,
 	});
 	expect(visitHeaders("POST", "/api/credits/")).toEqual({});
@@ -93,7 +94,9 @@ test("a later handoff resets milestones and a different tab cannot leave stale s
 	target.hash = "#ref=invalid";
 	captureAttribution();
 	expect(target.hash).toBe("");
-	expect(visitHeaders("POST", "/api/teams/lab/bare_metal/")).toEqual({});
+	expect(visitHeaders("POST", "/api/teams/lab/bare_metal/")).toEqual({
+		"X-Hot-Aisle-Measure": "1",
+	});
 	expect(localStorage.getItem(storageKey)).toBeNull();
 });
 
@@ -109,6 +112,26 @@ test("a later opt-out removes saved attribution even after analytics is re-enabl
 	localStorage.removeItem("hotaisle:analytics");
 	expect(visitHeaders("GET", "/api/user/")).toEqual({});
 	expect(localStorage.getItem(storageKey)).toBeNull();
+});
+
+test("a return can link a creation without restoring a logged-out visit, subject to privacy", () => {
+	vi.stubGlobal("location", {
+		hostname: "console.hotaisle.app",
+		pathname: "/",
+		hash: "",
+	});
+	captureAttribution();
+	expect(visitHeaders("POST", "/api/teams/")).toEqual({
+		"X-Hot-Aisle-Measure": "1",
+	});
+	expect(visitHeaders("GET", "/api/user/")).toEqual({});
+	localStorage.setItem(storageKey, visit);
+	expect(visitHeaders("POST", "/auth/email/wait")).toEqual({
+		"X-Hot-Aisle-Visit": visit,
+	});
+	localStorage.setItem("hotaisle:analytics", "denied");
+	expect(visitHeaders("POST", "/api/teams/")).toEqual({});
+	expect(visitHeaders("POST", "/api/teams/lab/bare_metal/")).toEqual({});
 });
 
 test("migrates a live tab reference once and never restores it after logout", () => {
