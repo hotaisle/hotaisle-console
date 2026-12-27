@@ -686,7 +686,8 @@
 .action-popover {
 	position: fixed;
 	width: min(336px, calc(100dvw - 24px));
-	max-height: min(560px, calc(100dvh - 24px));
+	height: max-content;
+	max-height: calc(100dvh - 24px);
 	padding: 6px;
 	overflow: auto;
 	font: inherit;
@@ -742,12 +743,16 @@
 @supports (position-area: block-start) {
 	.action-popover {
 		inset: auto;
-		margin: 8px 0;
+		align-self: safe end;
+		margin: 8px;
 		position-area: block-start span-inline-start;
 		position-try-fallbacks:
 			flip-block,
 			flip-inline,
-			flip-block flip-inline;
+			flip-block flip-inline,
+			inline-end,
+			inline-start,
+			span-all;
 	}
 }
 .action-popover[data-positioned] {
