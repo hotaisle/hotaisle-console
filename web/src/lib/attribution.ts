@@ -1,7 +1,9 @@
 import {
 	ACCOUNT_PATH,
 	CREATE_RENTAL,
+	CREATE_TEAM,
 	EVENT_PATH,
+	MEASURE_HEADER,
 	VISIT_HEADER,
 	VISIT_PATTERN,
 } from "../../../shared/attribution";
@@ -132,11 +134,24 @@ export function visitHeaders(
 	path: string
 ): Record<string, string> {
 	const account = method === "GET" && path === ACCOUNT_PATH;
-	if (!(account || (method === "POST" && CREATE_RENTAL.test(path)))) {
+	const approval =
+		(method === "POST" && path === "/auth/email/wait") ||
+		(method === "GET" && path === "/auth/key");
+	const creation =
+		method === "POST" && (path === CREATE_TEAM || CREATE_RENTAL.test(path));
+	if (!(account || approval || creation)) {
 		return {};
 	}
 	const visit = currentVisit();
-	if (visit === null) {
+	// A signed-in customer can return on another device without a handoff.
+	// Explicitly gate this path too, including after an opt-out or a tab lock.
+	if (creation && canMeasure() && !locked) {
+		return {
+			[MEASURE_HEADER]: "1",
+			...(visit ? { [VISIT_HEADER]: visit } : {}),
+		};
+	}
+	if (!(visit && (account || approval))) {
 		return {};
 	}
 	return {
