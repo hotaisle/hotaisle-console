@@ -255,3 +255,109 @@ test("accepts only same-origin, bounded console milestones", async () => {
 		{ kind: "launch_started", visit },
 	]);
 });
+
+test("the authenticated identity survives a return and a reused mailbox does not inherit credit", async () => {
+	const events: Record<string, unknown>[] = [];
+	const created = "2025-02-03T00:00:00.000Z";
+	let stamp = created;
+	let status = 200;
+	let writes = 0;
+	const testEnv: Env = {
+		...env,
+		ATTRIBUTION_QUEUE: {
+			send: (message) => {
+				events.push(message as Record<string, unknown>);
+				return Promise.resolve();
+			},
+		},
+		UPSTREAM: {
+			fetch: (input: RequestInfo | URL, init?: RequestInit) => {
+				const req = new Request(input, init);
+				expect(req.headers.get("X-Hot-Aisle-Measure")).toBeNull();
+				if (req.method === "GET") {
+					return Promise.resolve(
+						Response.json(
+							{
+								user: { email: "alice@example.com", created: stamp },
+								teams: [],
+							},
+							{ status }
+						)
+					);
+				}
+				writes += 1;
+				return Promise.resolve(
+					Response.json(
+						new URL(req.url).pathname.endsWith("/teams/")
+							? { handle: "my-private-team" }
+							: { deployment_id: assignment },
+						{ status: 201 }
+					)
+				);
+			},
+		} as Fetcher,
+	};
+	const call = (
+		method: string,
+		path: string,
+		extra: Record<string, string> = {}
+	) =>
+		entrypoint.fetch(
+			new Request(origin + path, {
+				method,
+				headers: {
+					Origin: origin,
+					Authorization: "Token tok-alice",
+					"X-Requested-With": "hotaisle-console",
+					"X-Hot-Aisle-Measure": "1",
+					"X-Hot-Aisle-Actor": "b".repeat(64),
+					...extra,
+				},
+			}),
+			testEnv
+		);
+	await call("GET", "/api/user/", { "X-Hot-Aisle-Visit": visit });
+	await call("POST", "/api/teams/");
+	await call("POST", "/api/teams/lab/virtual_machines/");
+	const actor = events[0]?.actor;
+	expect(actor).toMatch(ACTOR_PATTERN);
+	expect(events).toMatchObject([
+		{ kind: "account_ready", registeredAt: Date.parse(created), actor, visit },
+		{ kind: "team_created", actor, team: expect.stringMatching(ACTOR_PATTERN) },
+		{ kind: "rental_created", actor, assignment },
+	]);
+	expect(events[2]).not.toHaveProperty("visit");
+	expect(JSON.stringify(events)).not.toContain("alice@example.com");
+	expect(JSON.stringify(events)).not.toContain("my-private-team");
+	stamp = "2025-03-03T01:00:00Z";
+	await call("GET", "/api/user/", { "X-Hot-Aisle-Visit": visit });
+	expect(events[3]?.actor).not.toBe(actor);
+	await call("POST", "/api/teams/", { DNT: "1" });
+	await call("POST", "/api/teams/lab/virtual_machines/", { "Sec-GPC": "1" });
+	expect(events).toHaveLength(4);
+	status = 503;
+	const rental = await call("POST", "/api/teams/lab/bare_metal/", {
+		"X-Hot-Aisle-Visit": visit,
+	});
+	expect(await rental.json()).toEqual({ deployment_id: assignment });
+	expect(events[4]).toMatchObject({
+		kind: "rental_created",
+		visit,
+		assignment,
+	});
+	expect(events[4]).not.toHaveProperty("actor");
+	expect(writes).toBe(5);
+	status = 200;
+	stamp = created;
+	const headers = { "X-Hot-Aisle-Visit": visit };
+	await call("GET", "/auth/key", headers);
+	await call("POST", "/api/teams/", headers);
+	await call("POST", "/api/teams/lab/bare_metal/", headers);
+	const evidence = { actor, visit, registeredAt: Date.parse(created) };
+	expect(events.slice(5)).toMatchObject([
+		{ ...evidence, kind: "sign_in_success" },
+		{ ...evidence, kind: "team_created" },
+		{ ...evidence, kind: "rental_created" },
+	]);
+	expect(events[1]).not.toHaveProperty("registeredAt");
+});

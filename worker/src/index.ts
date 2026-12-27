@@ -22,7 +22,7 @@
 //   Cloudflare diagnostics are configured separately; never log credentials or request bodies.
 
 import { EVENT_PATH } from "../../shared/attribution";
-import { verifiedEvent, visitFrom } from "./attribution";
+import { recordApproval, verifiedEvent, visitFrom } from "./attribution";
 import type { PeerAttribution } from "./client-peer";
 import { CLIENT_PEER_HEADER, clientPeerHeader } from "./client-peer";
 import { emailLoginFingerprint } from "./email-login-fingerprint";
@@ -272,13 +272,20 @@ async function sendVerifiedEvent(
 	env: Env,
 	req: Request,
 	path: string,
-	response: Response
+	response: Response,
+	cred: Credential,
+	sessionId?: string
 ) {
 	if (!env.ATTRIBUTION_QUEUE) {
 		return;
 	}
 	try {
-		const event = await verifiedEvent(env, req, path, response);
+		const event = await verifiedEvent(env, req, path, response, async () => {
+			// Only for a successful Team or reservation creation. Use the exact
+			// credential that committed the operation, never a browser identity.
+			const identity = await whoIs(env, cred, peerFor(req, sessionId));
+			return identity.ok ? identity.who.user : undefined;
+		});
 		if (event) {
 			await env.ATTRIBUTION_QUEUE.send(event);
 		}
@@ -288,7 +295,11 @@ async function sendVerifiedEvent(
 }
 
 export default {
-	async fetch(req: Request, env: Env): Promise<Response> {
+	async fetch(
+		req: Request,
+		env: Env,
+		ctx?: ExecutionContext
+	): Promise<Response> {
 		const url = new URL(req.url);
 		if (
 			url.pathname.startsWith("/__preview") &&
@@ -341,15 +352,15 @@ export default {
 		}
 		const authorization = req.headers.get("Authorization");
 		if (authorization !== null && area !== "auth") {
-			return stateless(req, env, url, authorization);
+			return stateless(req, env, url, authorization, ctx);
 		}
 		const session = await readSession(req, env.SESSION_SECRET);
 		if (area === "auth") {
-			return auth(req, env, url, session);
+			return auth(req, env, url, session, ctx);
 		}
 		if (area === "api") {
 			return withEmailSession(req, env, session, (credential) =>
-				proxy(req, env, url, credential, session?.id)
+				proxy(req, env, url, credential, ctx, session?.id)
 			);
 		}
 		return fail(404, "not found");
@@ -362,13 +373,14 @@ async function auth(
 	req: Request,
 	env: Env,
 	url: URL,
-	session: Session | undefined
+	session: Session | undefined,
+	ctx?: ExecutionContext
 ): Promise<Response> {
 	switch (`${req.method} ${url.pathname}`) {
 		case "GET /auth/status":
 			return await authGetAuthStatus(env, session);
 		case "GET /auth/key":
-			return await authGetAuthKey(req, env);
+			return await authGetAuthKey(req, env, ctx);
 		case "POST /auth/history-key":
 			return await authPostHistoryKey(req, env, url, session);
 		case "POST /auth/refresh": {
@@ -392,7 +404,7 @@ async function auth(
 		case "POST /auth/email/start":
 			return await authPostAuthEmailStart(req, env, session);
 		case "POST /auth/email/wait":
-			return await authPostAuthEmailWait(req, env, session);
+			return await authPostAuthEmailWait(req, env, session, ctx);
 		case "POST /auth/signout":
 			return await authPostAuthSignout(req, env, session);
 		default:
@@ -484,7 +496,19 @@ async function authGetAuthStatus(env: Env, session: Session | undefined) {
 	);
 }
 
-async function authGetAuthKey(req: Request, env: Env) {
+// Background accounting must never delay returning an approved session.
+function deliverMeasurement(
+	ctx: ExecutionContext | undefined,
+	work: Promise<void>
+) {
+	if (ctx) {
+		ctx.waitUntil(work);
+		return;
+	}
+	return work;
+}
+
+async function authGetAuthKey(req: Request, env: Env, ctx?: ExecutionContext) {
 	const credential = keyFromHeader(req.headers.get("Authorization"));
 	if (!credential) {
 		return fail(401, "An API key is required for this request.");
@@ -502,6 +526,7 @@ async function authGetAuthKey(req: Request, env: Env) {
 	if (!who.ok) {
 		return fail(who.status, "Hot Aisle did not accept this API key.");
 	}
+	await deliverMeasurement(ctx, recordApproval(env, req, who.who.user));
 	return json(JSON.parse(who.body));
 }
 
@@ -617,7 +642,8 @@ async function authPostAuthEmailStart(
 async function authPostAuthEmailWait(
 	req: Request,
 	env: Env,
-	session: Session | undefined
+	session: Session | undefined,
+	ctx?: ExecutionContext
 ) {
 	const p = session?.pending;
 	if (!p) {
@@ -666,6 +692,7 @@ async function authPostAuthEmailWait(
 			"X-Session-Ended": "true",
 		});
 	}
+	await deliverMeasurement(ctx, recordApproval(env, req, who.who.user));
 	return json({ done: true, teams: who.who.teams, user: who.who.user }, 200, {
 		"Set-Cookie": await sessionCookie(env.SESSION_SECRET, {
 			id: sessionId,
@@ -710,6 +737,7 @@ async function proxy(
 	env: Env,
 	url: URL,
 	cred: Credential,
+	ctx?: ExecutionContext,
 	sessionId?: string
 ): Promise<Response> {
 	const path = url.pathname.slice("/api".length) + url.search;
@@ -766,7 +794,15 @@ async function proxy(
 	if (r.status >= 300 && r.status < 400) {
 		return fail(502, "Unexpected upstream redirect.");
 	}
-	await sendVerifiedEvent(env, req, url.pathname, r);
+	const attribution = sendVerifiedEvent(
+		env,
+		req,
+		url.pathname,
+		r,
+		cred,
+		sessionId
+	);
+	await deliverMeasurement(ctx, attribution);
 	const out = new Response(r.body, {
 		headers: {
 			"Cache-Control": "no-store",
@@ -797,11 +833,12 @@ async function stateless(
 	req: Request,
 	env: Env,
 	url: URL,
-	authorization: string
+	authorization: string,
+	ctx?: ExecutionContext
 ): Promise<Response> {
 	const credential = keyFromHeader(authorization);
 	if (!credential) {
 		return fail(401, "Invalid API-key authorization header.");
 	}
-	return await proxy(req, env, url, credential);
+	return await proxy(req, env, url, credential, ctx);
 }
