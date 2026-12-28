@@ -340,7 +340,10 @@ export class PreviewAPI {
 		this.auth.approvedEmail = Boolean(this.auth.pendingEmail);
 	}
 	private async emailRequest(request: Request, path: string) {
-		if (request.method !== "POST" || this.scenario !== "sign-in") {
+		if (
+			request.method !== "POST" ||
+			(this.scenario !== "sign-in" && this.scenario !== "session-ended")
+		) {
 			return fail(405, "Simulated sign-in is unavailable here.");
 		}
 		if (path === "/auth/email/start") {

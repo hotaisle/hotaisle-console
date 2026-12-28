@@ -1210,6 +1210,37 @@ describe("console URLs", () => {
 			expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 		}
 	);
+	it("clears the expired session notice only after sending a sign-in email", async () => {
+		vi.mocked(api.user).mockRejectedValue(new APIError(401, "Session expired"));
+		vi.spyOn(api, "signOut").mockResolvedValue({ ok: true });
+		vi.spyOn(api, "emailStart")
+			.mockRejectedValueOnce(new Error("Could not send email"))
+			.mockResolvedValue({
+				email: USER.email,
+				expires_at: "2030-01-01",
+				request_code: "Q9W1-DFWF",
+			});
+		vi.spyOn(api, "emailWait").mockResolvedValue({ done: false });
+		const user = userEvent.setup();
+		await open("/teams/lab/settings");
+		const ended = await screen.findByRole("alert");
+		expect(ended).toHaveTextContent("Your session has ended");
+		await user.type(screen.getByLabelText("Email address"), USER.email);
+		const send = screen.getByRole("button", { name: "Send sign-in email" });
+		await user.click(send);
+		expect(await screen.findByText("Could not send email")).toBeVisible();
+		expect(ended).toBeVisible();
+
+		await user.click(send);
+		expect(await screen.findByText("Q9W1-DFWF")).toBeVisible();
+		expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+		await user.click(
+			screen.getByRole("button", { name: "Use a different email" })
+		);
+		expect(await screen.findByLabelText("Email address")).toBeVisible();
+		expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+	});
+
 	it("keeps connection failures distinct from expired sessions", async () => {
 		vi.mocked(api.user).mockRejectedValue(
 			new APIError(503, "Temporarily unavailable")

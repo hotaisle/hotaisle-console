@@ -348,10 +348,13 @@ export function App() {
 		}
 	}, [session.data]);
 	useEffect(() => {
-		if (session.data?.signed_in && !browserSessionExpired()) {
+		if (
+			session.data?.waiting_for_email ||
+			(session.data?.signed_in && !browserSessionExpired())
+		) {
 			setSessionEnded(false);
 		}
-	}, [session.data?.signed_in]);
+	}, [session.data?.signed_in, session.data?.waiting_for_email]);
 	const retry = useCallback(async () => {
 		await session.refetch();
 	}, [session.refetch]);
