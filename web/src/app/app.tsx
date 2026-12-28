@@ -328,7 +328,7 @@ export function App() {
 			data?.signed_in && data.check_session_in_ms !== undefined
 				? Math.max(1000, data.check_session_in_ms)
 				: false,
-		refetchIntervalInBackground: false,
+		refetchIntervalInBackground: true,
 		refetchOnWindowFocus: ({ state: { data } }) =>
 			data?.signed_in && data.check_session_in_ms !== undefined
 				? "always"

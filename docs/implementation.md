@@ -315,12 +315,13 @@ cookies, require a new sign-in. Browser API-key and history ciphertext formats a
 
 V2 email cookies live until the fixed logical-session deadline, not the shorter access-token deadline.
 Console schedules a status check for one minute before the access token expires, using a relative delay
-from the Worker rather than the browser clock. While visible, it sends `POST /auth/refresh` if the check
-says renewal is due. The POST uses the same Web Lock as protected requests and rechecks the current
-cookie, so a tab that already renewed does not cause a second rotation. Returning to the tab checks
-again; hidden tabs do not send proactive refreshes. Once access already lasts to the fixed session
-deadline, Console checks at that deadline without rotating again. Keykeeper's idle and absolute
-defaults are unchanged; refresh counts as server activity but cannot revive an expired session.
+from the Worker rather than the browser clock. While the Console session is active, even in a background
+tab, it sends `POST /auth/refresh` when renewal is due. The POST uses the same Web Lock as protected
+requests and rechecks the current cookie, so a tab that already renewed does not cause a second rotation.
+Returning to the tab checks again in case the browser suspended timers. If the browser was suspended
+or offline past the server's idle limit, sign in again. Renewal does not restart the selected Console
+session length or extend the server's absolute deadline. Once access lasts to that deadline, Console
+checks at the deadline without rotating again.
 
 On that POST or before an authenticated resource or history-key request, the Worker refreshes access
 with at most one `POST /auth/token/` exchange when renewal is due. Its URL-encoded body is
