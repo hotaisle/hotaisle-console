@@ -117,7 +117,6 @@ kbd {
 	--lcd-1: #c6cdbc;
 	--lcd-2: #cfd6c5;
 	--lcd-ink: #1c2219;
-	--lcd-dim: #50594a;
 	--lcd-ghost: rgb(28 34 25 / 8%);
 	--ease: cubic-bezier(0.32, 0.72, 0, 1);
 	--d-1: 120ms;
@@ -232,7 +231,6 @@ label:has(> input.visually-hidden:focus-visible) {
 	--lcd-1: #1d1a11;
 	--lcd-2: #17140d;
 	--lcd-ink: #ffb54a;
-	--lcd-dim: #b0874a;
 	--lcd-ghost: rgb(255 181 74 / 7%);
 	--plate: #181816;
 	--anatomy-paper: #181816;
@@ -282,7 +280,6 @@ label:has(> input.visually-hidden:focus-visible) {
 		--lcd-1: #1d1a11;
 		--lcd-2: #17140d;
 		--lcd-ink: #ffb54a;
-		--lcd-dim: #b0874a;
 		--lcd-ghost: rgb(255 181 74 / 7%);
 		--plate: #181816;
 		--copper: #a8714b;

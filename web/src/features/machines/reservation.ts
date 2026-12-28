@@ -1,4 +1,19 @@
-import type { VM } from "../../lib/api";
+import { minimumReservationMinutes } from "../../../../shared/availability";
+import type { Balance, VM } from "../../lib/api";
+
+// The balance is team-wide and refreshes independently of the machine list.
+export function singleMachineRate(list: VM[], balance?: Balance) {
+	if (list.length !== 1 || !balance) {
+		return;
+	}
+	const { metal } = list[0];
+	if (
+		balance.bare_metal_server_count === (metal ? 1 : 0) &&
+		balance.virtual_machine_count === (metal ? 0 : 1)
+	) {
+		return balance.hourly_rate;
+	}
+}
 
 export function reservationStart(vm: VM): number | undefined {
 	const started = vm.reservation?.started_at;
@@ -6,10 +21,18 @@ export function reservationStart(vm: VM): number | undefined {
 	return Number.isFinite(value) ? value : undefined;
 }
 
-export function reservationReadings(vm: VM, now: number) {
+export function reservationReadings(
+	vm: VM,
+	now: number,
+	fallbackRate?: number
+) {
 	const launched = reservationStart(vm);
-	const price = vm.reservation?.hourly_rate_cents ?? undefined;
-	const minimumMin = vm.reservation?.minimum_reservation_minutes ?? undefined;
+	const price = vm.reservation?.hourly_rate_cents ?? fallbackRate;
+	const minimumMin =
+		vm.reservation?.minimum_reservation_minutes ??
+		(launched === undefined
+			? undefined
+			: minimumReservationMinutes(vm, vm.metal));
 	const ranMs =
 		launched === undefined ? undefined : Math.max(0, now - launched);
 	const underMin =

@@ -8,6 +8,7 @@ export interface PlacedReceipt extends Ended {
 	at: number;
 }
 interface MachineListProps {
+	fallbackRate?: number;
 	focused?: string;
 	launchedNow?: string;
 	list: VM[];
@@ -29,6 +30,7 @@ function MachineItem({ vm, context }: { vm: VM; context: MachineListProps }) {
 	return (
 		<Trip
 			expanded={context.focused === machineKey(context.team.handle, vm)}
+			fallbackRate={context.fallbackRate}
 			host={context.serverOf(machineKey(context.team.handle, vm))}
 			morph={context.launchedNow === machineKey(context.team.handle, vm)}
 			onChanged={context.onChanged}

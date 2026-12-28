@@ -436,8 +436,11 @@ for 1-GPU VMs, 30 minutes per GPU for larger VMs, and eight hours for bare metal
 must never be displayed as a successful end.
 
 Active VM and bare-metal counters use the API's `reservation.started_at`, including for manually
-assigned machines. The start time alone is enough to show elapsed time. Estimated cost also needs
-`reservation.hourly_rate_cents` and `reservation.minimum_reservation_minutes`.
+assigned machines. The browser prefers `reservation.hourly_rate_cents` and
+`reservation.minimum_reservation_minutes` when provided. If the rate is missing, Console uses the
+team's hourly rate only when the machine list and balance counts agree on one machine of the same kind.
+If the minimum is missing, Console estimates it using the standard minimum for that machine size.
+An estimated minimum never authorizes a forced release.
 The browser advances elapsed time locally between resource refreshes and estimates cost as
 `max(elapsed_seconds, minimum_reservation_minutes * 60) * hourly_rate_cents / 3600`.
 The hourly rate is the total for the reservation, not per GPU; fractional cents are retained until display.
@@ -445,10 +448,9 @@ Powered-off machines continue accumulating reservation time. Cost is labeled as 
 invoice, and includes the minimum reservation. Client clock skew, price changes and billing adjustments
 can affect its accuracy.
 
-Saved launch records and current offers never supply active timing or pricing. These three API inputs
-are sufficient; Console does not require server-calculated counters or a new HotManager endpoint.
-Missing API fields remain unknown; a known zero price remains zero.
-Successful release receipts capture the API-derived estimate and timing at release, then remain saved past
+Saved launch records and current offers never supply active timing or pricing. Without a start time or
+an attributable rate, the estimate remains unknown; a known zero price remains zero.
+Successful release receipts capture the local estimate and timing at release, then remain saved past
 history rather than an authority for a later active reservation.
 
 There is no automatic shutdown timer: the upstream API cannot schedule an end, and a browser timer could fail

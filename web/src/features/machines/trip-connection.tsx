@@ -20,7 +20,7 @@ export function TripConnection({ context }: { context: TripContext }) {
 	}
 	return (
 		<div className="connection">
-			<div className="ssh lcd-panel ready">
+			<div className="ssh">
 				<code>{command}</code>
 				<CopyButton text={command} />
 			</div>
