@@ -36,8 +36,6 @@ export class BareMetalPreview {
 						: "installed",
 			},
 			reservation: {
-				hourly_rate_cents: 2392,
-				minimum_reservation_minutes: 480,
 				started_at: new Date(this.assignedAt).toISOString(),
 			},
 			ssh_access: {

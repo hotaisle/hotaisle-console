@@ -174,6 +174,7 @@ describe("API reservation counters", () => {
 	});
 	it("uses refreshed API facts, preserves a zero price, and clamps a future start", () => {
 		const input = props();
+		input.fallbackRate = 2712;
 		input.vm = {
 			...MACHINE,
 			reservation: {
@@ -357,6 +358,38 @@ describe("machine startup status", () => {
 	);
 });
 describe("machine release", () => {
+	it("includes the local minimum in the receipt without forcing a release", async () => {
+		vi.useFakeTimers();
+		const release = vi.spyOn(api, "release").mockResolvedValue(undefined);
+		const input = props();
+		input.fallbackRate = 2712;
+		input.vm = {
+			...MACHINE,
+			metal: true,
+			reservation: { started_at: new Date(Date.now() - 60_000).toISOString() },
+		};
+		renderWithQuery(
+			<ToastHost>
+				<Trip {...input} />
+			</ToastHost>
+		);
+		fireEvent.click(screen.getByRole("button", { name: "End" }));
+		expect(screen.getByRole("dialog")).toHaveTextContent(
+			"Estimated total: $216.96"
+		);
+		fireEvent.click(screen.getByRole("button", { name: "Hold to end" }));
+		await act(async () => {
+			await vi.advanceTimersByTimeAsync(300);
+		});
+		expect(release).toHaveBeenCalledWith("lab", input.vm, false);
+		expect(input.onEnded).toHaveBeenCalledWith(
+			expect.objectContaining({
+				cents: 21_696,
+				minimum_applied: true,
+				price_cents: 2712,
+			})
+		);
+	});
 	it("shows usage billing after a 1-GPU VM's one-minute minimum", () => {
 		const input = props();
 		input.vm = {

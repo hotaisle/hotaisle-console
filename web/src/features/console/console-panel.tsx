@@ -25,6 +25,7 @@ export function ConsolePanel({ context }: { context: ConsoleContext }) {
 		balance,
 		dismiss,
 		editingAutopay,
+		fallbackRate,
 		focusMachine,
 		focusedKey,
 		gpusAtWork,
@@ -152,6 +153,7 @@ export function ConsolePanel({ context }: { context: ConsoleContext }) {
 				<FormError message={selectionError} />
 				<AccountInstruments balance={b} gpus={gpusAtWork} />
 				<MachineList
+					fallbackRate={fallbackRate}
 					focused={focusedKey}
 					launchedNow={launchedNow}
 					list={list}

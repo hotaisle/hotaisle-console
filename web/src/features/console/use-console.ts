@@ -7,6 +7,7 @@ import { signal } from "../../lib/signal";
 import { sizesOf } from "../launch/offers";
 import type { LaunchMeta } from "../launch/types";
 import { useOrder } from "../launch/use-order";
+import { singleMachineRate } from "../machines/reservation";
 import { NEW, placeNew } from "../stage/model";
 import { buildStage } from "./stage-state";
 import { useConsoleData } from "./use-console-data";
@@ -165,6 +166,7 @@ export function useConsole({
 	);
 
 	const b = balance.data;
+	const fallbackRate = singleMachineRate(list, b);
 	const gpusAtWork = list.reduce((n, v) => n + (v.gpus?.[0]?.count ?? 0), 0);
 	const loaded =
 		(vms.data !== undefined || vms.error) &&
@@ -196,6 +198,7 @@ export function useConsole({
 			(focused !== undefined &&
 				initialStatePending[list.indexOf(focused)] === true));
 	const stage = buildStage({
+		fallbackRate,
 		focused,
 		focusedReceipt,
 		list: viewingRun ? [] : list,
@@ -240,6 +243,7 @@ export function useConsole({
 		dismiss,
 		editingAutopay,
 		entering,
+		fallbackRate,
 		focused,
 		focusedKey,
 		focusMachine,

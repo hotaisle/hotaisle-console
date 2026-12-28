@@ -23,6 +23,7 @@ import { useNow } from "./use-now";
 
 export interface TripProps {
 	expanded: boolean;
+	fallbackRate?: number;
 	host?: string;
 	morph: boolean;
 	onChanged: () => void;
@@ -67,7 +68,7 @@ export function useTrip(props: TripProps) {
 	const prev = useRef<Phase>(phase);
 	const now = useNow(1000);
 	const { launched, ranMs, price, minimumMin, cost, underMin } =
-		reservationReadings(vm, now);
+		reservationReadings(vm, now, props.fallbackRate);
 	const g = vm.gpus?.[0];
 	const gpus = g ? `${g.count}× ${g.model ?? "GPU"}` : "";
 	const minCost =
@@ -104,12 +105,16 @@ export function useTrip(props: TripProps) {
 		}
 	};
 
-	const end = async (forced: boolean) => {
+	const end = async () => {
+		// A locally estimated minimum must not authorize a forced release.
+		const forced =
+			force ||
+			(underMin && isPresent(vm.reservation?.minimum_reservation_minutes));
 		setBusy("End");
 		try {
 			await api.release(team.handle, vm, forced);
 			setEnding(true);
-			const ended = reservationReadings(vm, Date.now());
+			const ended = reservationReadings(vm, Date.now(), props.fallbackRate);
 			window.setTimeout(
 				() =>
 					onEnded({

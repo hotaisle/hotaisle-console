@@ -10,6 +10,7 @@ import { phaseOf, stageModeOf, usesCloudInit } from "../machines/state";
 import type { StageMachine, StageState } from "../stage/model";
 
 export interface StageInput {
+	fallbackRate?: number;
 	focused?: VM;
 	focusedReceipt?: Ended;
 	list: VM[];
@@ -116,7 +117,7 @@ function activeMachine(
 	if (address) {
 		spec.push(["Address", address]);
 	}
-	const price = vm.reservation?.hourly_rate_cents;
+	const price = vm.reservation?.hourly_rate_cents ?? input.fallbackRate;
 	if (isPresent(price)) {
 		spec.push(["Price", `${money(price)} an hour`]);
 	}

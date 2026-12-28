@@ -38,11 +38,7 @@ function EndOrRebuildConfirmation({ context }: { context: TripContext }) {
 		end,
 	} = context;
 
-	const handleOnConfirm = useCallback(
-		() => end(force || underMin),
-		[end, force, underMin]
-	);
-	const handleOnConfirm2 = useCallback(() => {
+	const handleRebuild = useCallback(() => {
 		setPanel(null);
 		act(
 			"Rebuilding",
@@ -95,7 +91,7 @@ function EndOrRebuildConfirmation({ context }: { context: TripContext }) {
 								busy={busy === "End"}
 								busyLabel="Ending"
 								label={force ? "Hold to end anyway" : "Hold to end"}
-								onConfirm={handleOnConfirm}
+								onConfirm={end}
 								tone="danger"
 							/>
 						</>
@@ -110,7 +106,7 @@ function EndOrRebuildConfirmation({ context }: { context: TripContext }) {
 								busy={busy === "Rebuilding"}
 								busyLabel="Rebuilding"
 								label="Hold to rebuild"
-								onConfirm={handleOnConfirm2}
+								onConfirm={handleRebuild}
 								tone="danger"
 							/>
 						</>

@@ -191,6 +191,60 @@ beforeEach(() => {
 	});
 });
 
+describe("local reservation estimates", () => {
+	it("prices an assigned server from its elapsed time and the sole team rate", async () => {
+		const elapsed = (11 * 3600 + 21 * 60 + 59) * 1000;
+		machines = [
+			{
+				...METAL,
+				reservation: {
+					started_at: new Date(Date.now() - elapsed).toISOString(),
+				},
+			},
+		];
+		vi.mocked(api.balance).mockResolvedValue({
+			available_balance: 0,
+			bare_metal_server_count: 1,
+			hourly_rate: 2712,
+			virtual_machine_count: 0,
+		});
+		await open("/teams/lab/machines", { showPanel: true });
+		expect(
+			await screen.findByRole("img", {
+				name: "estimated cost $308.26, including the minimum reservation",
+			})
+		).toBeVisible();
+	});
+
+	it.each([
+		{ metalCount: 1, vmCount: 1, withVM: true },
+		{ metalCount: 1, vmCount: 0, withVM: true },
+		{ metalCount: 0, vmCount: 1, withVM: false },
+		{ metalCount: 2, vmCount: 0, withVM: false },
+	])(
+		"does not attribute a shared or mismatched balance to a server ($metalCount servers, $vmCount VMs, VM listed: $withVM)",
+		async ({ metalCount, vmCount, withVM }) => {
+			const server = {
+				...METAL,
+				reservation: { started_at: new Date().toISOString() },
+			};
+			machines = withVM ? [VM, server] : [server];
+			vi.mocked(api.balance).mockResolvedValue({
+				available_balance: 0,
+				bare_metal_server_count: metalCount,
+				hourly_rate: 2712,
+				virtual_machine_count: vmCount,
+			});
+			await open("/teams/lab/machines/bare_metal/metal-instance", {
+				showPanel: true,
+			});
+			expect(
+				await screen.findByRole("img", { name: "cost unknown" })
+			).toBeVisible();
+		}
+	);
+});
+
 describe("one-time checkout cancellation", () => {
 	beforeEach(() => {
 		vi.spyOn(window, "open").mockReturnValue(null);
