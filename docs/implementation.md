@@ -435,8 +435,9 @@ Minimum reservations come from the API: currently one minute
 for 1-GPU VMs, 30 minutes per GPU for larger VMs, and eight hours for bare metal. The confirmation and estimated receipt account for the minimum. A failed release
 must never be displayed as a successful end.
 
-Active VM and bare-metal counters use the API's `reservation.started_at`,
-`reservation.hourly_rate_cents`, and `reservation.minimum_reservation_minutes`.
+Active VM and bare-metal counters use the API's `reservation.started_at`, including for manually
+assigned machines. The start time alone is enough to show elapsed time. Estimated cost also needs
+`reservation.hourly_rate_cents` and `reservation.minimum_reservation_minutes`.
 The browser advances elapsed time locally between resource refreshes and estimates cost as
 `max(elapsed_seconds, minimum_reservation_minutes * 60) * hourly_rate_cents / 3600`.
 The hourly rate is the total for the reservation, not per GPU; fractional cents are retained until display.
