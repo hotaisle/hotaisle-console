@@ -217,10 +217,6 @@ export function startStageAnimation({
 		};
 		kept.current.set(host, m);
 		return Object.assign(m, {
-			fanMask:
-				fr
-					.querySelector(`[data-tray-surface="${host}"]`)
-					?.getAttribute("mask") ?? "none",
 			guards: guards.querySelector<SVGGElement>(`[data-tray-guards="${host}"]`),
 			host,
 			surface: fr.querySelector<SVGGElement>(`[data-tray-surface="${host}"]`),
@@ -492,7 +488,9 @@ export function startStageAnimation({
 		const [yx, yy] = scene.perY;
 		const off = s.pull.x - PULL;
 		const selected = cageIndex.get(s.host) === frontCage;
-		put(s.surface, "mask", fl && !selected ? s.fanMask : "none");
+		// A resize can restart the controller on the same SVG. Keep the rack's
+		// cutouts in the mask attribute and override them only for an opaque tray.
+		put(s.surface, "style:mask", fl && !selected ? "" : "none");
 		put(s.guards, "visibility", selected && fl ? "visible" : "hidden");
 		put(s.tray, "data-drawer-open", String(s.pull.x > 0.25));
 		put(s.guards, "data-drawer-open", String(s.pull.x > 0.25));

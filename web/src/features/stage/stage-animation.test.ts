@@ -4,7 +4,7 @@ import { setPrefs } from "../../lib/prefs";
 import { signal } from "../../lib/signal";
 import type { Hall } from "./iso/hall";
 import type { StageState } from "./model";
-import { layout } from "./model";
+import { layout, NEW } from "./model";
 import { startStageAnimation } from "./stage-animation";
 
 const fans = vi.hoisted(() => ({
@@ -39,6 +39,13 @@ afterEach(() => {
 	vi.clearAllMocks();
 	vi.unstubAllGlobals();
 });
+
+function trayMask(front: SVGSVGElement, host = "server") {
+	const surface = front.querySelector<SVGGElement>(
+		`[data-tray-surface="${host}"]`
+	);
+	return surface?.style.mask || surface?.getAttribute("mask");
+}
 
 function animate(
 	reducedMotion = false,
@@ -82,10 +89,17 @@ function animate(
 	});
 	const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
 	const front = svg.cloneNode() as SVGSVGElement;
-	front.innerHTML =
-		'<g data-tray="server"><g data-tray-surface="server" mask="url(#fan-holes)"/></g>';
+	const cages = ["server", NEW];
+	front.innerHTML = cages
+		.map(
+			(host) =>
+				`<g data-tray="${host}"><g data-tray-surface="${host}" mask="url(#holes-${host})"/></g>`
+		)
+		.join("");
 	const drawerGuards = svg.cloneNode() as SVGSVGElement;
-	drawerGuards.innerHTML = '<g data-tray-guards="server"/>';
+	drawerGuards.innerHTML = cages
+		.map((host) => `<g data-tray-guards="${host}"/>`)
+		.join("");
 	const tag = document.createElement("button");
 	tag.dataset.tag = "server";
 	tag.dataset.shown = "false";
@@ -93,7 +107,7 @@ function animate(
 	const state: StageState = {
 		focus: "vm",
 		machines: [
-			{ gpus: 1, host: "server", id: "vm", mode: "ready", name: "vm" },
+			{ gpus: 8, host: "server", id: "vm", mode: "ready", name: "vm" },
 		],
 		readout: "",
 		spec: [],
@@ -101,14 +115,14 @@ function animate(
 	};
 	const hall: Hall = {
 		anchors: { server: [200, 200] },
-		cages: ["server"],
+		cages,
 		defs: "",
 		drawerGuards: "",
 		fans: [],
 		frameOf: () => [0, 0, 400, 400],
 		front: "",
 		gpuAnchors: {},
-		hosts: { server: [0, 0, 400, 400] },
+		hosts: { [NEW]: [0, 0, 400, 400], server: [0, 0, 400, 400] },
 		overview: [0, 0, 400, 400],
 		perY: [1, 1],
 		perZ: [0, -1],
@@ -122,7 +136,7 @@ function animate(
 		},
 	};
 	const wake = { current: () => undefined };
-	const stop = startStageAnimation({
+	const context: Parameters<typeof startStageAnimation>[0] = {
 		box: { current: box },
 		camKept: { current: null },
 		camSpring: { current: null },
@@ -143,10 +157,15 @@ function animate(
 		svg: { current: svg },
 		tagSize: { current: new Map() },
 		wake,
-	});
-	if (!stop) {
-		throw new Error("The stage fixture must start its animation controller");
+	};
+	function start() {
+		const stop = startStageAnimation(context);
+		if (!stop) {
+			throw new Error("The stage fixture must start its animation controller");
+		}
+		return stop;
 	}
+	let stop = start();
 	return {
 		drawerGuards,
 		frames(count: number) {
@@ -161,7 +180,11 @@ function animate(
 		},
 		front,
 		live,
-		stop,
+		rebuild() {
+			stop();
+			stop = start();
+		},
+		stop: () => stop(),
 		tag,
 		wake,
 	};
@@ -230,10 +253,7 @@ describe("drawer fan power", () => {
 				expect(
 					app.front.querySelector("[data-tray]")?.getAttribute("transform")
 				).toBe("translate(0.00 0.00)");
-				expect(app.front.querySelector("[data-tray-surface]")).toHaveAttribute(
-					"mask",
-					"none"
-				);
+				expect(trayMask(app.front)).toBe("none");
 				expect(app.front.querySelector("[data-tray]")).toHaveAttribute(
 					"data-drawer-open",
 					"true"
@@ -254,6 +274,34 @@ describe("drawer fan power", () => {
 			}
 		}
 	);
+
+	it("keeps both fan walls visible when switching drawers after a resize", () => {
+		const app = animate();
+		const running = app.live.current.st;
+		const preview = { ...running, focus: undefined, preview: 1 };
+		function switchTo(st: StageState) {
+			app.rebuild();
+			app.live.current = { ...app.live.current, lay: layout(st), st };
+			app.wake.current();
+			app.frames(1);
+		}
+		try {
+			app.frames(150);
+			switchTo(preview);
+			expect(trayMask(app.front)).toBe("url(#holes-server)");
+			expect(trayMask(app.front, NEW)).toBe("none");
+			app.frames(150);
+			expect(trayMask(app.front)).toBe("url(#holes-server)");
+
+			switchTo(running);
+			expect(trayMask(app.front, NEW)).toBe(`url(#holes-${NEW})`);
+			expect(trayMask(app.front)).toBe("none");
+			app.frames(150);
+			expect(trayMask(app.front, NEW)).toBe(`url(#holes-${NEW})`);
+		} finally {
+			app.stop();
+		}
+	});
 
 	it("slides the drawer out even when the fans are paused", () => {
 		const app = animate(true, false);
@@ -280,10 +328,7 @@ describe("drawer fan power", () => {
 		const app = animate(false);
 		try {
 			app.frames(1);
-			expect(app.front.querySelector("[data-tray-surface]")).toHaveAttribute(
-				"mask",
-				"none"
-			);
+			expect(trayMask(app.front)).toBe("none");
 			expect(fans.draw).not.toHaveBeenCalled();
 		} finally {
 			app.stop();
