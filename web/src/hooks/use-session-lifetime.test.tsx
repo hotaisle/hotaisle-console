@@ -117,6 +117,37 @@ describe("browser session lifetime", () => {
 		expect(fetcher).toHaveBeenCalledOnce();
 	});
 
+	it.each([
+		[60, false, "/auth/signout"],
+		[null, true, "/auth/refresh"],
+	] as const)(
+		"honors the %s minute setting when renewal is due in a hidden tab",
+		async (sessionMinutes, signedIn, action) => {
+			setPrefs({ sessionMinutes });
+			beginBrowserSession();
+			vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+			const fetcher = vi
+				.fn()
+				.mockResolvedValueOnce(
+					Response.json({ check_session_in_ms: 0, signed_in: true })
+				)
+				.mockResolvedValueOnce(
+					Response.json(
+						signedIn ? { check_session_in_ms: 540_000 } : { ok: true }
+					)
+				);
+			vi.stubGlobal("fetch", fetcher);
+			vi.advanceTimersByTime(60 * MINUTE);
+			await expect(api.status()).resolves.toMatchObject({
+				signed_in: signedIn,
+			});
+			expect(fetcher.mock.calls.map(([path]) => path)).toEqual([
+				"/auth/status",
+				action,
+			]);
+		}
+	);
+
 	it("starts the deadline only when email approval completes", async () => {
 		const fetcher = vi
 			.fn()

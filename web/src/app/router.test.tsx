@@ -692,7 +692,7 @@ describe("console URLs", () => {
 		expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 	});
 
-	it("renews email sign-in only when due and the Console is visible", async () => {
+	it("renews email sign-in when due even across a full idle window in a hidden tab", async () => {
 		vi.mocked(api.status).mockRestore();
 		vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
 		focusManager.setFocused(true);
@@ -732,14 +732,17 @@ describe("console URLs", () => {
 
 		visibility.mockReturnValue("hidden");
 		focusManager.setFocused(false);
-		await act(async () => vi.advanceTimersByTimeAsync(renewalInterval));
-		expect(renew).toHaveBeenCalledOnce();
+		await act(async () => vi.advanceTimersByTimeAsync(20 * 60_000));
+		expect(renew).toHaveBeenCalledTimes(3);
+
+		// If the browser suspends timers, refocusing still catches up.
+		vi.setSystemTime(renewAt);
 		await act(async () => {
 			visibility.mockReturnValue("visible");
 			focusManager.setFocused(true);
 			await vi.advanceTimersByTimeAsync(0);
 		});
-		expect(renew).toHaveBeenCalledTimes(2);
+		expect(renew).toHaveBeenCalledTimes(4);
 		expect(screen.getByRole("button", { name: "Sign out" })).toBeVisible();
 	});
 

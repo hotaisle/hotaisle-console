@@ -505,11 +505,7 @@ export const api = {
 		}
 		let signedInNow = signedIn && !expired;
 		let checkIn = localKey ? undefined : status.check_session_in_ms;
-		if (
-			signedInNow &&
-			checkIn === 0 &&
-			document.visibilityState === "visible"
-		) {
+		if (signedInNow && checkIn === 0) {
 			try {
 				const renewal = await call<{ check_session_in_ms: number }>(
 					"POST",
