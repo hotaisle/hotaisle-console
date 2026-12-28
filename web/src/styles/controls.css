@@ -466,7 +466,8 @@ input.url {
 		inset 0 1px 0 rgb(255 255 255 / 14%);
 	transform: translateY(2px);
 }
-.hold.busy .hold-label > span[data-on="true"]::after {
+.hold.busy .hold-label > span[data-on="true"]::after,
+.operation[aria-busy="true"] strong::after {
 	display: inline-block;
 	width: 13px;
 	height: 13px;

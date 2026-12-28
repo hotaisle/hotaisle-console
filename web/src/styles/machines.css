@@ -102,6 +102,19 @@
 	cursor: not-allowed;
 	opacity: 0.45;
 }
+.operation[aria-busy="true"] {
+	color: var(--muted);
+	cursor: progress;
+	opacity: 1;
+}
+.operation:where([aria-busy="true"]) span {
+	color: inherit;
+}
+@media (prefers-reduced-motion: reduce) {
+	.operation[aria-busy="true"] strong::after {
+		animation-duration: 6s;
+	}
+}
 .operation:last-child {
 	border-block-end: 0;
 }
