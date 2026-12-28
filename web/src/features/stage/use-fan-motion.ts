@@ -1,8 +1,9 @@
-import { useCallback, useState } from "react";
+import { useCallback } from "react";
+import { usePrefs } from "../../lib/prefs";
 
 export function useFanMotion() {
 	// Cooling fans run independently of scene transitions; their button pauses them.
-	const [moving, setMoving] = useState(true);
-	const toggle = useCallback(() => setMoving((value) => !value), []);
+	const [{ fanMotion: moving }, set] = usePrefs();
+	const toggle = useCallback(() => set({ fanMotion: !moving }), [moving, set]);
 	return { moving, toggle };
 }

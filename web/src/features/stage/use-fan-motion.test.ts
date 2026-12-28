@@ -4,7 +4,7 @@ import { getPrefs, setPrefs } from "../../lib/prefs";
 import { useFanMotion } from "./use-fan-motion";
 
 afterEach(() => {
-	act(() => setPrefs({ statusMotion: "system" }));
+	act(() => setPrefs({ fanMotion: true, statusMotion: "system" }));
 	vi.unstubAllGlobals();
 });
 
@@ -57,7 +57,24 @@ describe("cooling fan motion", () => {
 		expect(result.current.moving).toBe(true);
 	});
 
-	it("starts fans with motion Off and allows pausing without changing preferences", () => {
+	it("restores both pause and play from browser preferences on reload", () => {
+		const reload = () => {
+			window.dispatchEvent(
+				new StorageEvent("storage", { key: "hotaisle-ui:prefs" })
+			);
+			return renderHook(useFanMotion);
+		};
+		const first = renderHook(useFanMotion);
+		act(() => first.result.current.toggle());
+		first.unmount();
+		const paused = reload();
+		expect(paused.result.current.moving).toBe(false);
+		act(() => paused.result.current.toggle());
+		paused.unmount();
+		expect(reload().result.current.moving).toBe(true);
+	});
+
+	it("starts fans with motion Off and allows pausing without changing that setting", () => {
 		motionPreference(true);
 		act(() => setPrefs({ statusMotion: "off" }));
 		const { result } = renderHook(useFanMotion);
