@@ -1,6 +1,6 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitForElementToBeRemoved } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { renderWithQuery, testClient } from "../../../test/render";
+import { renderWithQuery } from "../../../test/render";
 import { api } from "../../lib/api";
 import { ConsoleLink } from "./console-link";
 import { consoleURL } from "./console-url";
@@ -35,7 +35,9 @@ describe("bare-metal console link", () => {
 			renderWithQuery(
 				<ConsoleLink onOpen={vi.fn()} server="server" team="lab" />
 			);
-			await waitFor(() => expect(testClient.isFetching()).toBe(0));
+			await waitForElementToBeRemoved(
+				screen.getByRole("button", { busy: true })
+			);
 			expect(screen.queryByRole("link")).not.toBeInTheDocument();
 			expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 		}
@@ -49,7 +51,7 @@ describe("bare-metal console link", () => {
 		renderWithQuery(
 			<ConsoleLink onOpen={vi.fn()} server="server" team="lab" />
 		);
-		await waitFor(() => expect(testClient.isFetching()).toBe(0));
+		await waitForElementToBeRemoved(screen.getByRole("button", { busy: true }));
 		expect(read).toHaveBeenCalledWith("lab", "server");
 		expect(screen.queryByRole("link")).not.toBeInTheDocument();
 		expect(screen.queryByRole("alert")).not.toBeInTheDocument();

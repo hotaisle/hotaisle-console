@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { useId } from "react";
 import { api } from "../../lib/api";
 import { consoleURL } from "./console-url";
 
@@ -12,6 +13,7 @@ export function ConsoleLink({
 	server: string;
 	onOpen: () => void;
 }) {
+	const descriptionId = useId();
 	const consoleLink = useQuery({
 		gcTime: 0,
 		queryFn: async () => {
@@ -24,6 +26,21 @@ export function ConsoleLink({
 		retry: false,
 		staleTime: 0,
 	});
+	if (consoleLink.isPending) {
+		return (
+			<button
+				aria-busy="true"
+				aria-describedby={descriptionId}
+				aria-label="Console"
+				className="operation"
+				disabled
+				type="button"
+			>
+				<strong>Console</strong>
+				<span id={descriptionId}>Loading console link…</span>
+			</button>
+		);
+	}
 	if (!consoleLink.data) {
 		return null;
 	}

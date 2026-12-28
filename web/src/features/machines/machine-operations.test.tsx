@@ -363,22 +363,24 @@ describe("machine operations", () => {
 		expect(inspect).toHaveBeenCalledWith("lab", "fixture-id");
 		expect(power).not.toHaveBeenCalled();
 	});
-	it("keeps a generated bare-metal console URL out of storage", async () => {
+	it("replaces the disabled Console row with a one-time link kept out of storage", async () => {
 		vi.spyOn(api, "bareMetalConsole").mockResolvedValue({
 			url: "https://console.example.invalid/session",
 		});
 		const saved = localStorage.length;
 		const dialog = within(open(props(true)));
+		const pending = dialog.getByRole("button", { busy: true, name: "Console" });
+		expect(pending).toBeDisabled();
+		expect(pending).toHaveAccessibleDescription("Loading console link…");
+		expect(dialog.queryByRole("link", { name: CONSOLE_LINK })).toBeNull();
 		const link = await dialog.findByRole("link", { name: CONSOLE_LINK });
+		expect(pending).not.toBeInTheDocument();
 		expect(link).toHaveAttribute(
 			"href",
 			"https://console.example.invalid/session"
 		);
 		expect(link).toHaveAttribute("target", "_blank");
 		expect(link).toHaveAttribute("rel", "noopener noreferrer");
-		expect(
-			dialog.queryByRole("button", { name: "Console" })
-		).not.toBeInTheDocument();
 		expect(localStorage.length).toBe(saved);
 		fireEvent.click(link);
 		expect(

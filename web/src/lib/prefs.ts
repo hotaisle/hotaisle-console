@@ -6,6 +6,7 @@ export type Theme = "system" | "light" | "dark";
 export type StatusMotion = "system" | "on" | "off";
 export type SessionMinutes = 60 | 240 | 720 | 1440 | null;
 export interface Prefs {
+	fanMotion: boolean;
 	image: Image;
 	motionVersion: 1;
 	notify: boolean; // desktop notification when a machine is ready
@@ -18,6 +19,7 @@ export interface Prefs {
 
 const KEY = "hotaisle-ui:prefs";
 const DEFAULTS: Prefs = {
+	fanMotion: true,
 	image: "standard",
 	motionVersion: 1,
 	notify: false,
@@ -63,6 +65,7 @@ function read(): Prefs {
 			statusMotion: StatusMotion | boolean;
 		};
 		saved.customURL = undefined;
+		saved.fanMotion = saved.fanMotion !== false;
 		saved.sessionMinutes = normalizeSessionMinutes(saved.sessionMinutes);
 		saved.shortcuts = saved.shortcuts !== false;
 		if (saved.theme !== "light" && saved.theme !== "dark") {
