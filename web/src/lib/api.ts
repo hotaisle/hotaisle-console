@@ -60,8 +60,8 @@ export type VMStatus =
 	| "rebuilding"
 	| "unavailable";
 export interface Reservation {
-	hourly_rate_cents: number | null;
-	minimum_reservation_minutes: number | null;
+	hourly_rate_cents?: number | null;
+	minimum_reservation_minutes?: number | null;
 	started_at: string | null;
 }
 export type VM = Specs & {

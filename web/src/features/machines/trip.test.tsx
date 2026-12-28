@@ -6,6 +6,7 @@ import { renderWithQuery } from "../../../test/render";
 import { ToastHost } from "../../components/ui/toast";
 import type { Team, VM } from "../../lib/api";
 import { api } from "../../lib/api";
+import { at } from "./formatting";
 import { Trip } from "./trip";
 import type { TripProps } from "./use-trip";
 
@@ -120,6 +121,31 @@ describe("API reservation counters", () => {
 				screen.getByRole("img", {
 					name: `estimated cost ${metal ? "$216.96" : "$27.57"}, including the minimum reservation`,
 				})
+			).toBeInTheDocument();
+		}
+	);
+	it.each([false, true])(
+		"shows the assignment start without estimating a cost from history (metal=%s)",
+		(metal) => {
+			const start = Date.now() - 3_600_000;
+			const input = props();
+			input.vm = {
+				...MACHINE,
+				metal,
+				reservation: { started_at: new Date(start).toISOString() },
+			};
+			renderWithQuery(
+				<ToastHost>
+					<Trip {...input} />
+				</ToastHost>
+			);
+
+			expect(screen.getByText(`Launched ${at(start)}`)).toBeInTheDocument();
+			expect(
+				screen.getByRole("img", { name: "reserved for 1 hour" })
+			).toBeInTheDocument();
+			expect(
+				screen.getByRole("img", { name: "cost unknown" })
 			).toBeInTheDocument();
 		}
 	);
