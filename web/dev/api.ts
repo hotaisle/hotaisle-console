@@ -10,9 +10,16 @@ import { PreviewAPITokens } from "./api-tokens";
 import { PreviewAutoRebill } from "./auto-rebill";
 import { BareMetalPreview } from "./bare-metal";
 import type { PreviewMachine } from "./machines";
-import { available, machineView, newMachine, powerView } from "./machines";
+import {
+	available,
+	machineView,
+	newMachine,
+	phase,
+	powerView,
+} from "./machines";
 import type { Scenario } from "./scenarios";
 import { autopayScenario } from "./scenarios";
+import { previewHostKeys } from "./ssh-host-keys";
 import { PreviewTeamMembers } from "./team-members";
 
 const TEAM_HANDLE = /^[a-z0-9](?:[a-z0-9_-]{0,98}[a-z0-9])?$/u;
@@ -443,6 +450,12 @@ export class PreviewAPI {
 		}
 		if (request.method === "GET" && action === "state") {
 			return json(powerView(machine, this.now()));
+		}
+		if (request.method === "GET" && action === "ssh_host_keys") {
+			const now = this.now();
+			return phase(machine, now) === "running"
+				? json(previewHostKeys(now))
+				: fail(409, "This preview machine is not ready for SSH.");
 		}
 		if (request.method === "DELETE" && !action) {
 			const minimumMs = minimumReservationMinutes(machine.vm) * 60_000;

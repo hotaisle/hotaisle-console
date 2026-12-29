@@ -1,4 +1,5 @@
 import { specs } from "./machines";
+import { previewHostKeys } from "./ssh-host-keys";
 
 const json = (data: unknown, status = 200) =>
 	Response.json(data, { headers: { "Cache-Control": "no-store" }, status });
@@ -104,6 +105,12 @@ export class BareMetalPreview {
 		}
 		if (area === "power") {
 			return json({ state: this.power });
+		}
+		if (area === "ssh_host_keys") {
+			return this.power === "On" &&
+				this.details().os_status.os_install_status === "installed"
+				? json(previewHostKeys(this.now()))
+				: fail(409, "This preview server is not ready for SSH.");
 		}
 		return area
 			? fail(501, "This endpoint is not simulated.")

@@ -45,6 +45,33 @@ describe("bare-metal preview through the console API", () => {
 			"only available for bare metal"
 		);
 	});
+	it("reads only the ready machine’s host keys while its namesake reinstalls", async () => {
+		const { advance } = setup("same-name");
+		const machines = await api.vms("preview");
+		const vm = machines.find((item) => !item.metal);
+		const server = machines.find((item) => item.metal);
+		if (!(vm && server)) {
+			throw new Error("Expected both resource kinds");
+		}
+		await api.rebuild("preview", server);
+		await expect(api.sshHostKeys("preview", server)).rejects.toMatchObject({
+			status: 409,
+		});
+		const keys = await api.sshHostKeys("preview", vm);
+		expect(keys.host_keys.map((key) => key.type)).toEqual([
+			"ssh-ed25519",
+			"ecdsa-sha2-nistp256",
+		]);
+		advance(8000);
+		await api.rebuild("preview", vm);
+		await expect(api.sshHostKeys("preview", vm)).rejects.toMatchObject({
+			status: 409,
+		});
+		const fresh = await api.sshHostKeys("preview", server);
+		expect(Date.parse(fresh.observed_at) - Date.parse(keys.observed_at)).toBe(
+			8000
+		);
+	});
 	it("keeps same-name VM and bare-metal operations independent", async () => {
 		const { preview } = setup("same-name");
 		const machines = await api.vms("preview");

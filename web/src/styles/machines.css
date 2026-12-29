@@ -238,11 +238,9 @@
 	gap: 8px;
 }
 .ssh {
-	display: grid;
-	grid-template-columns: minmax(0, 1fr) auto;
-	gap: 12px;
-	align-items: center;
-	padding: 10px 10px 10px 16px;
+	display: flex;
+	gap: 6px;
+	padding-inline-start: 12px;
 	color: var(--ink);
 	background: var(--card-2);
 	border-radius: 12px;
@@ -419,10 +417,122 @@
 	min-width: 0;
 }
 .ssh code {
+	flex: 1;
+	align-self: center;
 	min-inline-size: 0;
+	padding-block: 8px;
 	font-size: 14px;
 	overflow-wrap: anywhere;
 	white-space: pre-wrap;
+}
+@supports (text-wrap: balance) {
+	.ssh code {
+		text-wrap: balance;
+	}
+}
+.ssh > span {
+	display: flex;
+	border-inline-start: 1px solid var(--line-2);
+}
+.ssh .copy {
+	--btn-hover: var(--line);
+	--btn-active: var(--line-2);
+	--button-font-size: 14px;
+	--button-padding-inline: 6px;
+	min-block-size: var(--button-height);
+	height: auto;
+	border-radius: 0 12px 12px 0;
+}
+.ssh-host-keys {
+	min-inline-size: 0;
+	font-size: 0.8125rem;
+	color: var(--ink-2);
+}
+.ssh-host-keys summary {
+	padding-block: 4px;
+	font-weight: 500;
+}
+.ssh-host-keys summary:hover {
+	color: var(--ink);
+}
+.host-key-observation,
+.host-key-observation figure,
+.host-key-observation dl {
+	display: grid;
+	gap: 10px;
+	margin: 0;
+}
+.host-key-observation {
+	padding-block-start: 8px;
+}
+.host-key-observation figure {
+	padding: 10px;
+	font-size: 0.75rem;
+	background: var(--card-2);
+	border-radius: 12px;
+	box-shadow: inset 0 0 0 1px var(--line);
+}
+.host-key-observation figcaption {
+	padding-block-start: 8px;
+	border-block-start: 1px solid var(--line-2);
+}
+.host-key-observation time {
+	display: inline-block;
+}
+.host-key-observation dt,
+.host-key-observation .known-hosts strong {
+	font-weight: 600;
+	color: light-dark(#106659, #7dd9bf);
+}
+.host-key-observation dd {
+	margin: 0;
+}
+.host-key-observation code {
+	display: block;
+	font-size: 0.6875rem;
+	color: var(--ink);
+	overflow-wrap: anywhere;
+	white-space: pre-wrap;
+}
+.host-key-observation dd code {
+	word-break: break-all;
+	white-space: normal;
+}
+@supports (text-wrap: balance) {
+	.host-key-observation dd code {
+		text-wrap: balance;
+	}
+}
+@supports (user-select: all) {
+	.host-key-observation code {
+		user-select: all;
+	}
+}
+.known-hosts {
+	display: grid;
+	gap: 8px;
+	padding: 10px;
+	margin-block-start: 4px;
+	background: var(--card-2);
+	border-radius: 8px;
+}
+.known-host-address {
+	color: light-dark(#21578e, #8ec5ff);
+}
+.known-hosts > span {
+	justify-self: end;
+}
+.known-hosts .copy {
+	--button-font-size: 0.75rem;
+	--button-padding-inline: 0.625rem;
+	min-block-size: 30px;
+	height: auto;
+	border-radius: 7px;
+}
+@media (pointer: coarse) {
+	.known-hosts .copy {
+		min-block-size: 44px;
+	}
 }
 
 .tr-main b {
@@ -588,12 +698,6 @@
 	}
 	.trip .inst {
 		grid-template-columns: minmax(0, 1fr);
-	}
-	.trip .ssh {
-		grid-template-columns: minmax(0, 1fr);
-	}
-	.trip .ssh .btn {
-		justify-self: end;
 	}
 	.trip .sheet .hold {
 		block-size: auto;
