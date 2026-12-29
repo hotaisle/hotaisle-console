@@ -19,8 +19,7 @@ export interface HistoryKey {
 	version: 1;
 }
 type Change =
-	| { kind: "machine"; value: MachineUpdate }
-	| { kind: "ended"; value: Ended };
+	{ kind: "machine"; value: MachineUpdate } | { kind: "ended"; value: Ended };
 interface Entry {
 	at: number;
 	change: Change;

@@ -57,10 +57,7 @@ export interface SSHAccess {
 	port: number;
 }
 export type VMStatus =
-	| "ready"
-	| "rebuild_queued"
-	| "rebuilding"
-	| "unavailable";
+	"ready" | "rebuild_queued" | "rebuilding" | "unavailable";
 export interface Reservation {
 	hourly_rate_cents?: number | null;
 	minimum_reservation_minutes?: number | null;
@@ -311,12 +308,7 @@ function metalVM(b: Metal): VM {
 	};
 }
 export type PowerAction =
-	| "start"
-	| "shutdown"
-	| "stop"
-	| "reboot"
-	| "hard-reset"
-	| "ac-reset";
+	"start" | "shutdown" | "stop" | "reboot" | "hard-reset" | "ac-reset";
 const POWER: Record<PowerAction, string> = {
 	"ac-reset": "ac_reset",
 	"hard-reset": "cold_reboot",
