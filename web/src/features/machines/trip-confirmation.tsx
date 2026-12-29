@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useLayoutEffect, useRef } from "react";
 import { HoldButton } from "../../components/ui/hold-button";
 import { KeyboardScope } from "../../components/ui/keyboard-scope";
@@ -5,6 +6,7 @@ import { useShortcut } from "../../hooks/use-shortcut";
 import { api } from "../../lib/api";
 import { hoursOr } from "../../lib/format";
 import { PowerActionConfirmation } from "./power-action-confirmation";
+import { clearSSHHostKeys } from "./use-ssh-host-keys";
 
 import type { TripContext } from "./use-trip";
 export function TripConfirmation({ context }: { context: TripContext }) {
@@ -38,14 +40,18 @@ function EndOrRebuildConfirmation({ context }: { context: TripContext }) {
 		end,
 	} = context;
 
-	const handleRebuild = useCallback(() => {
-		setPanel(null);
-		act(
+	const client = useQueryClient();
+	const handleRebuild = useCallback(async () => {
+		await act(
 			"Rebuilding",
-			() => api.rebuild(team.handle, vm),
+			async () => {
+				await api.rebuild(team.handle, vm);
+				clearSSHHostKeys(client, team.handle, vm);
+			},
 			`${vm.name} is rebuilding.`
 		);
-	}, [setPanel, act, team, vm]);
+		setPanel(null);
+	}, [act, client, setPanel, team, vm]);
 	const handleOnClick = useCallback(() => setPanel(null), [setPanel]);
 	const rebuildTitle = vm.metal
 		? "Reinstall the operating system?"

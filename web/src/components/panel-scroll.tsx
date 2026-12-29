@@ -29,7 +29,7 @@ export function PanelScroll({ children }: { children: ReactNode }) {
 	}, []);
 	useEffect(() => {
 		if (
-			CSS.supports("container-type", "scroll-state") ||
+			typeof IntersectionObserver === "undefined" ||
 			!body.current ||
 			!top.current ||
 			!bottom.current
@@ -46,21 +46,30 @@ export function PanelScroll({ children }: { children: ReactNode }) {
 					}
 				}
 			},
-			{ root: body.current, threshold: 1 }
+			// Ignore fractional edge rounding and the panel's trailing padding.
+			{ root: body.current, rootMargin: "1px 0px 32px" }
 		);
 		observer.observe(top.current);
 		observer.observe(bottom.current);
 		return () => observer.disconnect();
 	}, []);
 	return (
-		<div className="panel-scroll" data-above={above} data-below={below}>
+		<div className="panel-scroll">
 			<div className="pv-body" ref={body}>
 				<span aria-hidden="true" className="scroll-marker" ref={top} />
-				<div aria-hidden="true" className="scroll-hint scroll-hint-top">
+				<div
+					aria-hidden="true"
+					className="scroll-hint scroll-hint-top"
+					hidden={!above}
+				>
 					<span>↑ More above</span>
 				</div>
 				<div className="panel-content">{children}</div>
-				<div aria-hidden="true" className="scroll-hint scroll-hint-bottom">
+				<div
+					aria-hidden="true"
+					className="scroll-hint scroll-hint-bottom"
+					hidden={!below}
+				>
 					<span>Scroll for more ↓</span>
 				</div>
 				<span aria-hidden="true" className="scroll-marker" ref={bottom} />

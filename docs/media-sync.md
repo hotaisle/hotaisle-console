@@ -108,8 +108,8 @@ For screenshot-only changes, `bun run --cwd web build:preview` is sufficient.
 Do not start/restart a server, watcher, or tunnel during browser verification. If
 the existing preview cannot be reached, report that prerequisite instead.
 
-Open `http://preview.localhost:8787/__preview/` for screenshots and
-`http://preview.localhost:8787/__preview/showcase.html` for the video, using Chrome's
+Open `https://preview.localhost:8787/__preview/` for screenshots and
+`https://preview.localhost:8787/__preview/showcase.html` for the video, using Chrome's
 Hot Aisle profile through the relay. Use fixtures only: no real sign-in, keys,
 checkout, email invitations, or machine operations. Keep the simulated-data label
 on the walkthrough. Preview source, voice caches, raw music, docs, and take files

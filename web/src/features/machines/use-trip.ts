@@ -1,4 +1,4 @@
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { machineKey } from "../../../../shared/machine-identity";
 import { isPresent } from "../../../../shared/present";
@@ -20,6 +20,7 @@ import { reservationReadings } from "./reservation";
 import type { Phase } from "./state";
 import { HEAD, phaseOf, stageModeOf, usesCloudInit } from "./state";
 import { useNow } from "./use-now";
+import { clearSSHHostKeys } from "./use-ssh-host-keys";
 
 export interface TripProps {
 	expanded: boolean;
@@ -50,6 +51,7 @@ export function useTrip(props: TripProps) {
 		onEnded,
 	} = props;
 	const toast = useToast();
+	const client = useQueryClient();
 	const [ending, setEnding] = useState(false);
 	const [panel, setPanel] = useState<null | "end" | "rebuild" | PowerOperation>(
 		null
@@ -66,6 +68,11 @@ export function useTrip(props: TripProps) {
 	});
 	const phase = phaseOf(vm, state, ending);
 	const prev = useRef<Phase>(phase);
+	useEffect(() => {
+		if (phase === "building" || phase === "releasing") {
+			clearSSHHostKeys(client, team.handle, vm);
+		}
+	}, [client, phase, team.handle, vm]);
 	const now = useNow(1000);
 	const { launched, ranMs, price, minimumMin, cost, underMin } =
 		reservationReadings(vm, now, props.fallbackRate);

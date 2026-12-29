@@ -12,7 +12,7 @@ async function startPreview() {
 		!isPreviewLocation(new URL(window.location.href))
 	) {
 		throw new Error(
-			"Build with bun run preview, then open http://preview.localhost:8787/__preview/."
+			"Build with bun run preview, then open https://preview.localhost:8787/__preview/."
 		);
 	}
 	const url = new URL(window.location.href);

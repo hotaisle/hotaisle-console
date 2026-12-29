@@ -6,7 +6,7 @@ import type {
 } from "../../../shared/availability";
 import { specsOf } from "../../../shared/availability";
 import type { MachineRef } from "../../../shared/machine-identity";
-import { machineAddress } from "../../../shared/machine-identity";
+import { machineAddress, machineKind } from "../../../shared/machine-identity";
 import { clearAttribution, visitHeaders } from "./attribution";
 import type { AutoRebillSettings, AutoRebillStatus } from "./auto-rebill";
 import type { EmailSessionReply } from "./email-session";
@@ -26,6 +26,8 @@ import {
 	resumeBrowserSession,
 	SESSION_EXPIRED_EVENT,
 } from "./session-lifetime";
+import type { SSHHostKeys } from "./ssh-host-keys";
+import { checkedHostKeys } from "./ssh-host-keys";
 
 export type { GPU, Offer, Specs } from "../../../shared/availability";
 
@@ -217,7 +219,10 @@ async function call<T>(
 	method: string,
 	path: string,
 	body?: unknown,
-	requestKey = keyVault.token()
+	{
+		priority,
+		requestKey = keyVault.token(),
+	}: { priority?: RequestPriority; requestKey?: string } = {}
 ): Promise<T> {
 	checkSession(path);
 	const options: RequestInit = {
@@ -233,6 +238,7 @@ async function call<T>(
 			...(body === undefined ? {} : { "Content-Type": "application/json" }),
 		},
 		method,
+		priority,
 	};
 	const request = async () => {
 		checkSession(path);
@@ -471,7 +477,7 @@ export const api = {
 			"GET",
 			"/auth/key",
 			undefined,
-			token
+			{ requestKey: token }
 		);
 		await call<{ ok: boolean }>("POST", "/auth/signout");
 		await keyVault.save(token, passphrase);
@@ -490,6 +496,13 @@ export const api = {
 		}
 		return await call<{ ok: boolean }>("POST", "/auth/signout");
 	},
+	sshHostKeys: (team: string, vm: MachineRef, priority?: RequestPriority) =>
+		call<SSHHostKeys>(
+			"GET",
+			`${t(team)}/${machineKind(vm)}/${encodeURIComponent(machineAddress(vm))}/ssh_host_keys/`,
+			undefined,
+			{ priority }
+		).then(checkedHostKeys),
 	status: async (): Promise<Status> => {
 		const status = await call<Status>("GET", "/auth/status");
 		const stored = keyVault.isSaved();

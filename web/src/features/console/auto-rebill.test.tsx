@@ -127,7 +127,7 @@ describe("autopay controls", () => {
 		const preview = new PreviewAPI("auto-rebill-failed");
 		const response = await preview.fetch(
 			new Request(
-				"http://preview.localhost:8787/api/teams/preview/auto-rebill/"
+				"https://preview.localhost:8787/api/teams/preview/auto-rebill/"
 			)
 		);
 		const status = await response.json();

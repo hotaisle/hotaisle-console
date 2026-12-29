@@ -20,7 +20,12 @@ export function Lcd({
 	const first = useRef(value);
 	const ghost = value.replace(/[0-9 -]/gu, "8"); // unlit digits show their faint segments, padding included
 	return (
-		<span aria-label={label ?? value} className={`lcd ${className}`} role="img">
+		<span
+			aria-label={label ?? value}
+			className={`lcd ${className}`}
+			role="img"
+			style={{ ["--lcd-length" as string]: value.length }}
+		>
 			<span aria-hidden="true" className="lcd-ghost">
 				{ghost}
 			</span>

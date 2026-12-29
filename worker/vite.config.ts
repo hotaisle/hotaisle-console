@@ -4,6 +4,7 @@ import { defineConfig } from "vite";
 import { localPreview } from "../web/dev/serve-preview.ts";
 import frontendConfig from "../web/vite.config.ts";
 import workerConfig from "./cloudflare.config.ts";
+import { devHttps } from "./scripts/dev-https.ts";
 
 export default defineConfig((environment) => {
 	const development = environment.command === "serve" && !environment.isPreview;
@@ -43,6 +44,11 @@ export default defineConfig((environment) => {
 		],
 		publicDir: development ? "public" : "../web/dist",
 		root: development ? resolve(import.meta.dirname, "../web") : undefined,
-		server: { host: "127.0.0.1", port: 8787, strictPort: true },
+		server: {
+			host: "localhost",
+			https: environment.command === "serve" ? devHttps() : undefined,
+			port: 8787,
+			strictPort: true,
+		},
 	};
 });

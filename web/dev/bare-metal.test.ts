@@ -8,7 +8,7 @@ function setup(scenario: "bare-metal" | "same-name" = "bare-metal") {
 	const preview = new PreviewAPI(scenario, () => now);
 	vi.stubGlobal("fetch", (path: string, init?: RequestInit) =>
 		preview.fetch(
-			new Request(new URL(path, "http://preview.localhost:8787"), init)
+			new Request(new URL(path, "https://preview.localhost:8787"), init)
 		)
 	);
 	return {
@@ -43,6 +43,33 @@ describe("bare-metal preview through the console API", () => {
 		expect(disabled.find((machine) => !machine.metal)).toEqual(vm);
 		await expect(api.setSupportAccess("preview", vm, true)).rejects.toThrow(
 			"only available for bare metal"
+		);
+	});
+	it("reads only the ready machine’s host keys while its namesake reinstalls", async () => {
+		const { advance } = setup("same-name");
+		const machines = await api.vms("preview");
+		const vm = machines.find((item) => !item.metal);
+		const server = machines.find((item) => item.metal);
+		if (!(vm && server)) {
+			throw new Error("Expected both resource kinds");
+		}
+		await api.rebuild("preview", server);
+		await expect(api.sshHostKeys("preview", server)).rejects.toMatchObject({
+			status: 409,
+		});
+		const keys = await api.sshHostKeys("preview", vm);
+		expect(keys.host_keys.map((key) => key.type)).toEqual([
+			"ssh-ed25519",
+			"ecdsa-sha2-nistp256",
+		]);
+		advance(8000);
+		await api.rebuild("preview", vm);
+		await expect(api.sshHostKeys("preview", vm)).rejects.toMatchObject({
+			status: 409,
+		});
+		const fresh = await api.sshHostKeys("preview", server);
+		expect(Date.parse(fresh.observed_at) - Date.parse(keys.observed_at)).toBe(
+			8000
 		);
 	});
 	it("keeps same-name VM and bare-metal operations independent", async () => {
@@ -106,7 +133,7 @@ describe("bare-metal preview through the console API", () => {
 		advance(8000);
 		expect((await api.vmState("preview", server)).state).toBe("running");
 		expect(await api.bareMetalConsole("preview", server.name)).toEqual({
-			url: "http://preview.localhost:8787/__preview/console.html",
+			url: "https://preview.localhost:8787/__preview/console.html",
 		});
 	});
 	it.each([false, true])(

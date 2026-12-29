@@ -95,14 +95,14 @@ export function previewMiddleware(root: string) {
 		res: PreviewResponse,
 		next: () => void
 	) => {
-		const url = new URL(
-			req.url ?? "/",
-			`http://${req.headers.host ?? "localhost"}`
-		);
-		if (url.hostname !== "preview.localhost") {
+		const authority =
+			req.headers[":authority"] ?? req.headers.host ?? "localhost";
+		const origin = new URL(`https://${authority}`);
+		if (origin.hostname !== "preview.localhost") {
 			next();
 			return;
 		}
+		const url = new URL(req.url ?? "/", origin);
 		const reply = textResponse(res, req.method);
 		if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/auth/")) {
 			reply(

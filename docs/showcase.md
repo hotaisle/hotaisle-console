@@ -44,7 +44,7 @@ tools, `bun run preview` builds a caption-only version when no generated clips e
 Open Chrome's Hot Aisle profile at:
 
 ```text
-http://preview.localhost:8787/__preview/showcase.html
+https://preview.localhost:8787/__preview/showcase.html
 ```
 
 Use a 1920 × 1080 **content viewport**, excluding browser toolbars. Record its

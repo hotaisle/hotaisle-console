@@ -32,7 +32,7 @@ export function TripActions({ context }: { context: TripContext }) {
 					style={{ anchorName }}
 					type="button"
 				>
-					More
+					Server Operations
 				</button>
 			</div>
 			{canOperate ? (

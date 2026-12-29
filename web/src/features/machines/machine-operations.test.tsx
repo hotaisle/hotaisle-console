@@ -62,7 +62,7 @@ function open(input = props()) {
 			<Trip {...input} />
 		</ToastHost>
 	);
-	fireEvent.click(screen.getByRole("button", { name: "More" }));
+	fireEvent.click(screen.getByRole("button", { name: "Server Operations" }));
 	return screen.getByRole("dialog", {
 		name: input.vm.metal ? "Server operations" : "VM operations",
 	});
@@ -91,7 +91,9 @@ describe("machine operations", () => {
 			});
 			expect(request).toHaveBeenCalledWith("lab", input.vm, !enabled);
 			expect(input.onChanged).not.toHaveBeenCalled();
-			fireEvent.click(screen.getByRole("button", { name: "More" }));
+			fireEvent.click(
+				screen.getByRole("button", { name: "Server Operations" })
+			);
 			expect(screen.getByRole("button", { name: label })).toBeDisabled();
 			await act(async () => {
 				resolve();
@@ -116,7 +118,9 @@ describe("machine operations", () => {
 				"Access denied"
 			);
 			expect(input.onChanged).not.toHaveBeenCalled();
-			fireEvent.click(screen.getByRole("button", { name: "More" }));
+			fireEvent.click(
+				screen.getByRole("button", { name: "Server Operations" })
+			);
 			expect(screen.getByRole("button", { name: label })).toBeEnabled();
 		}
 	);
@@ -139,7 +143,7 @@ describe("machine operations", () => {
 				<Trip {...input} />
 			</ToastHost>
 		);
-		fireEvent.click(screen.getByRole("button", { name: "More" }));
+		fireEvent.click(screen.getByRole("button", { name: "Server Operations" }));
 		expect(
 			screen.getByRole("button", { name: "Enable support access" })
 		).toBeEnabled();
@@ -159,7 +163,7 @@ describe("machine operations", () => {
 				<Trip {...input} />
 			</ToastHost>
 		);
-		fireEvent.click(screen.getByRole("button", { name: "More" }));
+		fireEvent.click(screen.getByRole("button", { name: "Server Operations" }));
 		expect(
 			screen.queryByRole("button", { name: "Start VM" })
 		).not.toBeInTheDocument();
@@ -223,7 +227,7 @@ describe("machine operations", () => {
 		expect(notifications).toHaveLength(2);
 		expect(notifications[1]).toHaveValue(write.mock.calls[1][0]);
 	});
-	it("opens More as a non-modal popup and dismisses it without an action", () => {
+	it("opens Server Operations as a non-modal popup and dismisses it without an action", () => {
 		const popup = open();
 		expect(popup).toHaveAttribute("popover", "auto");
 		expect(popup).not.toHaveAttribute("aria-modal");
@@ -231,10 +235,9 @@ describe("machine operations", () => {
 		expect(
 			screen.queryByRole("dialog", { name: "VM operations" })
 		).not.toBeInTheDocument();
-		expect(screen.getByRole("button", { name: "More" })).toHaveAttribute(
-			"aria-expanded",
-			"false"
-		);
+		expect(
+			screen.getByRole("button", { name: "Server Operations" })
+		).toHaveAttribute("aria-expanded", "false");
 	});
 	it("shows HotManager's VM actions without shutdown or console", () => {
 		const dialog = within(open());
@@ -268,7 +271,7 @@ describe("machine operations", () => {
 				</ToastHost>
 			);
 			expect(
-				screen.queryByRole("button", { name: "More" })
+				screen.queryByRole("button", { name: "Server Operations" })
 			).not.toBeInTheDocument();
 			expect(
 				screen.queryByRole("button", { name: "End" })

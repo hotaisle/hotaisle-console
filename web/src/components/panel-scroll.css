@@ -13,7 +13,6 @@
 	z-index: 6;
 	block-size: 0;
 	pointer-events: none;
-	opacity: 0;
 }
 .scroll-hint span {
 	position: absolute;
@@ -37,18 +36,4 @@
 .scroll-hint-bottom span {
 	inset-block-end: 0;
 	background: linear-gradient(transparent, var(--plate) 45%);
-}
-@container panel-scroll scroll-state(scrollable: top) {
-	.scroll-hint-top {
-		opacity: 1;
-	}
-}
-@container panel-scroll scroll-state(scrollable: bottom) {
-	.scroll-hint-bottom {
-		opacity: 1;
-	}
-}
-.panel-scroll[data-above="true"] .scroll-hint-top,
-.panel-scroll[data-below="true"] .scroll-hint-bottom {
-	opacity: 1;
 }

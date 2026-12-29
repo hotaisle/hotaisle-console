@@ -346,7 +346,7 @@ describe("the guard", () => {
 	});
 	it("blocks real account requests from the preview origin", async () => {
 		const response = await worker.default.fetch(
-			"http://preview.localhost:8787/api/user/",
+			"https://preview.localhost:8787/api/user/",
 			{ headers: { ...H, Authorization: "Token tok-alice" } }
 		);
 		expect(response.status).toBe(403);

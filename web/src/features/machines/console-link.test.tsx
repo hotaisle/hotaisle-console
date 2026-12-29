@@ -9,17 +9,19 @@ afterEach(() => vi.unstubAllEnvs());
 
 describe("bare-metal console link", () => {
 	it("permits the mock console only in an isolated preview build", () => {
-		const page = new URL("http://preview.localhost:8787/__preview/");
-		const mock = "http://preview.localhost:8787/__preview/console.html";
+		const page = new URL("https://preview.localhost:8787/__preview/");
+		const mock = "https://preview.localhost:8787/__preview/console.html";
 		vi.stubEnv("MODE", "preview");
 		expect(consoleURL(mock, page)).toBe(mock);
+		const insecure = "http://preview.localhost:8787/__preview/console.html";
+		expect(() => consoleURL(insecure, new URL(insecure))).toThrow();
 		expect(() =>
-			consoleURL("http://example.invalid/__preview/console.html", page)
+			consoleURL("https://example.invalid/__preview/console.html", page)
 		).toThrow();
 		expect(() =>
-			consoleURL("http://preview.localhost:8787/other", page)
+			consoleURL("https://preview.localhost:8787/other", page)
 		).toThrow();
-		expect(() => consoleURL(mock, new URL("http://localhost:8787"))).toThrow();
+		expect(() => consoleURL(mock, new URL("https://localhost:8787"))).toThrow();
 		vi.stubEnv("MODE", "production");
 		expect(() => consoleURL(mock, page)).toThrow();
 	});

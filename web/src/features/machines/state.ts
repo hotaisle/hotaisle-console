@@ -64,12 +64,12 @@ export function stageModeOf(phase: Phase, cloudInit = true): StageMode {
 	return "booting";
 }
 
-export const HEAD: Record<Phase, [string, string]> = {
+export const HEAD: Record<Phase, [string, string?]> = {
 	building: ["Booting", "Running your cloud-init file."],
 	off: ["Powered off", "Still yours, and still billed, until you end it."],
 	paused: ["Paused", "Still billed until you end it."],
 	releasing: ["Ending", "Billing stops in a moment."],
-	running: ["Ready", "Copy the command below to log in."],
+	running: ["Ready"],
 	starting: [
 		"Assigned",
 		"Waiting for Hot Aisle to confirm this machine is ready.",

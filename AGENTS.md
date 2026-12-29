@@ -91,7 +91,7 @@ invitations visible and update the account cache from the successful response be
 Do not leave empty directories behind when moving source files.
 
 `bun run preview` builds a local-only scenario explorer for the already-running development process at
-`http://preview.localhost:8787/__preview/`. It uses the real app components with browser-only fixtures and no
+`https://preview.localhost:8787/__preview/`. It uses the real app components with browser-only fixtures and no
 real API fallback. Keep preview imports outside production entry points. Its separate origin isolates browser
 storage; reload resets simulated state. Preview assets use the independent `web/preview-dist` output, served
 only by local Vite middleware; production builds must not overwrite it. Missing preview assets must fail

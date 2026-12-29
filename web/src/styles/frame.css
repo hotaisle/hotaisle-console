@@ -192,8 +192,11 @@ span.autopay-badge.primary {
 .panel-content > * {
 	flex-shrink: 0;
 }
-.panel-content > .cluster {
-	margin-block-end: 20px;
+.pv:has(.cluster) > .pv-head {
+	padding-block-start: 12px;
+}
+.panel-content:has(> .cluster) {
+	padding-block-start: 8px;
 }
 .foot {
 	display: flex;
@@ -433,11 +436,6 @@ span.autopay-badge.primary {
 	text-decoration: none;
 }
 
-@supports (container-type: scroll-state) {
-	.pv-body {
-		container: panel-scroll / scroll-state;
-	}
-}
 @supports (scrollbar-gutter: stable) {
 	.pv-body {
 		scrollbar-gutter: stable;
