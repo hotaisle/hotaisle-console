@@ -1,12 +1,7 @@
 import type { View } from "../../lib/camera";
 import type { Hall } from "./iso/hall";
 export type StageMode =
-	| "choose"
-	| "claimed"
-	| "booting"
-	| "ready"
-	| "off"
-	| "ended";
+	"choose" | "claimed" | "booting" | "ready" | "off" | "ended";
 
 export interface StageMachine {
 	gpus: number;

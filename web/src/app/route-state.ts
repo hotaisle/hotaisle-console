@@ -2,13 +2,7 @@ import { machineKind, parseMachineKey } from "../../../shared/machine-identity";
 import type { Image } from "../lib/prefs";
 
 export type View =
-	| "home"
-	| "order"
-	| "settings"
-	| "credits"
-	| "image"
-	| "run"
-	| "history";
+	"home" | "order" | "settings" | "credits" | "image" | "run" | "history";
 export interface ConsoleSearch {
 	gpus?: number;
 	image?: Image;
