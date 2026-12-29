@@ -37,7 +37,10 @@ tags and a reference alone do not prove an ad click.
 
 ## Development
 
-Use Bun 1.4.4 and Node 26 LTS:
+Use Bun 1.4.4, Node 26 LTS, and [mkcert](https://github.com/FiloSottile/mkcert).
+Install mkcert (`brew install mkcert` on macOS), then run `mkcert -install` once to trust
+its local certificate authority. `bun run dev` generates a fresh certificate for both
+local hostnames at startup. It does not fall back to HTTP.
 
 ```sh
 git clone https://github.com/hotaisle/hotaisle-console
@@ -48,8 +51,9 @@ cp .dev.vars.example .dev.vars
 bun run dev
 ```
 
-The app is available at `http://localhost:8787`. It connects to the real API; launching, reserving, rebuilding,
-ending machines, and purchasing credits have real effects.
+Open [the console](https://localhost:8787/). It connects to the real API; launching, reserving, rebuilding,
+ending machines, and purchasing credits have real effects. HTTPS has separate browser storage from the old
+HTTP origin, so previously saved local preferences, keys, and history won't appear here.
 
 For reliable Fast Refresh, component modules export only React components. Keep internal constants
 private and shared runtime helpers in separate `.ts` modules so edits do not invalidate component boundaries.
@@ -57,7 +61,7 @@ private and shared runtime helpers in separate `.ts` modules so edits do not inv
 To explore the machine UX without renting hardware, keep `bun run dev` running. It builds and
 watches the preview alongside the normal console.
 
-Open [the machine preview](http://preview.localhost:8787/__preview/). The toolbar offers Empty, Assigned, Cloud-init,
+Open [the machine preview](https://preview.localhost:8787/__preview/). The toolbar offers Empty, Assigned, Cloud-init,
 Booting, Running, Multiple machines, Bare metal, Ended, History (200 runs), and Launch failure scenarios.
 Preview mounts the same app, routes, and styles as live. Scenario controls sit outside the app and
 the preview transport answers its API requests with simulated data.
@@ -67,12 +71,12 @@ ending a machine to see the minimum-charge confirmation and receipt. Reload or R
 scenario; simulated changes are held only in memory.
 End preview returns to the normal local console on the same port, outside the simulated environment.
 
-Open [the bare-metal example](http://preview.localhost:8787/__preview/?scenario=bare-metal) for an assigned
-8× MI300X server. Its More popup provides simulated bare-metal power operations, support access, and reinstall; End exercises
+Open [the bare-metal example](https://preview.localhost:8787/__preview/?scenario=bare-metal) for an assigned
+8× MI300X server. Server Operations provides simulated bare-metal power operations, support access, and reinstall; End exercises
 the eight-hour minimum and release receipt. Console opens a local, read-only mock console in a new tab;
 its simulated API response never contains a real session URL.
 
-Use the Autopay row to open [Setup](http://preview.localhost:8787/__preview/?scenario=auto-rebill-setup),
+Use the Autopay row to open [Setup](https://preview.localhost:8787/__preview/?scenario=auto-rebill-setup),
 Setup pending, Active, Payment update pending, Payment processing, Payment failed, or Cap reached.
 The header shows the current Autopay status beside the balance, with a green **Autopay on** badge when active.
 **Setup pending** shows the amounts awaiting Stripe authorization. **Payment update pending** shows
@@ -96,10 +100,10 @@ and Worker packaging reject preview files or fixture code. Production requests t
 Open preview pages reload automatically after each successful rebuild, keeping the URL but
 resetting simulated state. If you started the Worker directly, run `bun run preview` for a one-off
 build or `bun run dev:preview` to watch for changes. A missing preview shows build instructions
-instead of redirecting into the real account. The normal console stays at `localhost:8787`.
+instead of redirecting into the real account. The normal console stays at `https://localhost:8787`.
 
 For the scripted walkthrough, run `bun run showcase` and open
-[Showcase studio](http://preview.localhost:8787/__preview/showcase.html). It follows sign-in, first-team
+[Showcase studio](https://preview.localhost:8787/__preview/showcase.html). It follows sign-in, first-team
 setup, credits, machine launch, release, and history. Only then does it return to Teams & tokens to
 manage member permissions and create a team-limited API token, before opening Settings.
 See [the recording guide](showcase.md) for beat timing, capture, and MP4 export.

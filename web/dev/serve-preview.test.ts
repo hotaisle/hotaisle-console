@@ -13,7 +13,7 @@ afterEach(async () => {
 });
 async function request(
 	path: string,
-	host = "preview.localhost:8787",
+	host: string | { ":authority": string } = "preview.localhost:8787",
 	method = "GET"
 ) {
 	let status = 0;
@@ -21,7 +21,7 @@ async function request(
 	let body = "";
 	const next = vi.fn();
 	await previewMiddleware(root)(
-		{ headers: { host }, method, url: path },
+		{ headers: typeof host === "string" ? { host } : host, method, url: path },
 		{
 			end(value) {
 				body =
@@ -66,6 +66,13 @@ describe("isolated local preview serving", () => {
 		expect(revision.headers["Cache-Control"]).toBe("no-store");
 		expect(revision.body).toBe("build-a");
 		expect((await request(path, "localhost:8787")).next).toHaveBeenCalledOnce();
+	});
+	it("isolates preview assets and API requests over HTTP/2 without a Host header", async () => {
+		const preview = { ":authority": "preview.localhost:8787" };
+		expect((await request("/", preview)).headers.Location).toBe("/__preview/");
+		const denied = await request("/api/user/", preview);
+		expect(denied.status).toBe(403);
+		expect(denied.next).not.toHaveBeenCalled();
 	});
 	it("corrects old preview-origin console links and blocks real auth and API requests", async () => {
 		expect((await request("/teams/lab/machines")).headers.Location).toBe(

@@ -7,7 +7,7 @@ afterEach(() => {
 	vi.unstubAllEnvs();
 	vi.useRealTimers();
 });
-function previewBrowser(href = "http://preview.localhost:8787/__preview/") {
+function previewBrowser(href = "https://preview.localhost:8787/__preview/") {
 	return {
 		fetch: vi.fn<typeof fetch>(),
 		location: { href },
@@ -17,12 +17,13 @@ function previewBrowser(href = "http://preview.localhost:8787/__preview/") {
 describe("preview isolation", () => {
 	it("requires the dedicated local preview origin and path", () => {
 		expect(
-			isPreviewLocation(new URL("http://preview.localhost:8787/__preview/"))
+			isPreviewLocation(new URL("https://preview.localhost:8787/__preview/"))
 		).toBe(true);
 		for (const url of [
 			"https://console.hotaisle.app/__preview/",
-			"http://localhost:8787/__preview/",
-			"http://preview.localhost:8787/teams/preview/machines",
+			"https://localhost:8787/__preview/",
+			"http://preview.localhost:8787/__preview/",
+			"https://preview.localhost:8787/teams/preview/machines",
 		]) {
 			expect(isPreviewLocation(new URL(url))).toBe(false);
 			expect(() =>
@@ -78,7 +79,9 @@ describe("preview isolation", () => {
 		try {
 			expect(
 				() =>
-					new browser.WebSocket("ws://preview.localhost:8787/live/availability")
+					new browser.WebSocket(
+						"wss://preview.localhost:8787/live/availability"
+					)
 			).toThrow("disabled");
 			expect(original).not.toHaveBeenCalled();
 		} finally {

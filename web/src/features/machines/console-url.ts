@@ -3,15 +3,17 @@ export function consoleURL(
 	page = new URL(window.location.href)
 ) {
 	const url = new URL(value);
-	const localMock =
-		import.meta.env.MODE === "preview" &&
-		page.hostname === "preview.localhost" &&
-		url.origin === page.origin &&
-		url.pathname === "/__preview/console.html";
+	const allowedDestination =
+		import.meta.env.MODE === "preview"
+			? url.hostname === "preview.localhost" &&
+				url.origin === page.origin &&
+				url.pathname === "/__preview/console.html"
+			: url.hostname !== "preview.localhost";
 	if (
-		(url.protocol !== "https:" && !localMock) ||
+		url.protocol !== "https:" ||
 		url.username ||
-		url.password
+		url.password ||
+		!allowedDestination
 	) {
 		throw new Error("The API returned an invalid console link.");
 	}

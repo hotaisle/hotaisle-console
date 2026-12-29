@@ -4,7 +4,7 @@ import { reservationReadings } from "../src/features/machines/reservation";
 import type { VM, VMState } from "../src/lib/api";
 import { PreviewAPI } from "./api";
 
-const ORIGIN = "http://preview.localhost:8787";
+const ORIGIN = "https://preview.localhost:8787";
 const MACHINES = "/api/teams/preview/virtual_machines/";
 function request(
 	api: PreviewAPI,

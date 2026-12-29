@@ -2,7 +2,7 @@ import type { PreviewAPI } from "./api";
 
 export function isPreviewLocation(url: URL) {
 	return (
-		(url.protocol === "http:" || url.protocol === "https:") &&
+		url.protocol === "https:" &&
 		url.hostname === "preview.localhost" &&
 		url.pathname.startsWith("/__preview/")
 	);
@@ -21,7 +21,7 @@ export function installPreviewTransport(
 	const location = new URL(browser.location.href);
 	if (!isPreviewLocation(location)) {
 		throw new Error(
-			"Open the preview on http://preview.localhost:8787/__preview/."
+			"Open the preview on https://preview.localhost:8787/__preview/."
 		);
 	}
 	const originalFetch = browser.fetch;

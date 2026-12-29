@@ -8,7 +8,7 @@ function setup(scenario: "bare-metal" | "same-name" = "bare-metal") {
 	const preview = new PreviewAPI(scenario, () => now);
 	vi.stubGlobal("fetch", (path: string, init?: RequestInit) =>
 		preview.fetch(
-			new Request(new URL(path, "http://preview.localhost:8787"), init)
+			new Request(new URL(path, "https://preview.localhost:8787"), init)
 		)
 	);
 	return {
@@ -106,7 +106,7 @@ describe("bare-metal preview through the console API", () => {
 		advance(8000);
 		expect((await api.vmState("preview", server)).state).toBe("running");
 		expect(await api.bareMetalConsole("preview", server.name)).toEqual({
-			url: "http://preview.localhost:8787/__preview/console.html",
+			url: "https://preview.localhost:8787/__preview/console.html",
 		});
 	});
 	it.each([false, true])(

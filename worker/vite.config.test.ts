@@ -6,6 +6,7 @@ import workerConfig from "./cloudflare.config";
 import config from "./vite.config";
 
 vi.mock("@cloudflare/vite-plugin", () => ({ cloudflare: vi.fn(() => []) }));
+vi.mock("./scripts/dev-https");
 
 const REACT_PLUGIN = /^vite:react/u;
 const loaded: CloudflareConfig = {
