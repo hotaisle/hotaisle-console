@@ -15,19 +15,17 @@ export function TripHeading({ context }: { context: TripContext }) {
 					<Chips mode={mode} n={g?.count ?? 1} />
 					{_displayLabel}
 				</h3>
-				<p>
-					{head === "Booting" ? (
-						<>
-							Running your{" "}
-							<CloudInitLink record={context.record}>
-								cloud-init file
-							</CloudInitLink>
-							.
-						</>
-					) : (
-						sub
-					)}
-				</p>
+				{head === "Booting" ? (
+					<p>
+						Running your{" "}
+						<CloudInitLink record={context.record}>
+							cloud-init file
+						</CloudInitLink>
+						.
+					</p>
+				) : (
+					sub && <p>{sub}</p>
+				)}
 			</div>
 			<div className="card-what">
 				<b>{gpus}</b>

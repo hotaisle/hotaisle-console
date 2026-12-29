@@ -35,8 +35,7 @@ describe("panel scroll hints", () => {
 		unmount();
 		expect(disconnect).toHaveBeenCalledOnce();
 	});
-	it("tracks both scroll edges and cleans up the fallback observer", () => {
-		vi.stubGlobal("CSS", { supports: () => false });
+	it("shows hints only while more content lies beyond the corresponding edge", () => {
 		let notify: IntersectionObserverCallback = () => undefined;
 		const observe = vi.fn();
 		const disconnect = vi.fn();
@@ -49,43 +48,32 @@ describe("panel scroll hints", () => {
 			this.observe = observe;
 		});
 		vi.stubGlobal("IntersectionObserver", Observer);
-		const { container, unmount } = render(
-			<PanelScroll>
-				<p>All machine details</p>
-			</PanelScroll>
-		);
-		expect(screen.getByText("All machine details")).toBeVisible();
+		const { unmount } = render(<PanelScroll>All machine details</PanelScroll>);
+		const more = screen.getByText("Scroll for more ↓");
+		const above = screen.getByText("↑ More above");
 		const [top, bottom] = observe.mock.calls.map((call) => call[0] as Element);
 		const entry = (target: Element, isIntersecting: boolean) =>
 			({ isIntersecting, target }) as IntersectionObserverEntry;
-		act(() =>
-			notify(
-				[entry(top, true), entry(bottom, false)],
-				{} as IntersectionObserver
-			)
-		);
-		expect(container.querySelector(".panel-scroll")).toHaveAttribute(
-			"data-below",
-			"true"
-		);
-		expect(container.querySelector(".panel-scroll")).toHaveAttribute(
-			"data-above",
-			"false"
-		);
-		act(() =>
-			notify(
-				[entry(top, false), entry(bottom, true)],
-				{} as IntersectionObserver
-			)
-		);
-		expect(container.querySelector(".panel-scroll")).toHaveAttribute(
-			"data-below",
-			"false"
-		);
-		expect(container.querySelector(".panel-scroll")).toHaveAttribute(
-			"data-above",
-			"true"
-		);
+		function scroll(atTop: boolean, atBottom: boolean) {
+			act(() =>
+				notify(
+					[entry(top, atTop), entry(bottom, atBottom)],
+					{} as IntersectionObserver
+				)
+			);
+		}
+		scroll(true, false);
+		expect(more).toBeVisible();
+		expect(above).not.toBeVisible();
+		scroll(false, true);
+		expect(more).not.toBeVisible();
+		expect(above).toBeVisible();
+		scroll(false, false);
+		expect(more).toBeVisible();
+		expect(above).toBeVisible();
+		scroll(true, true);
+		expect(more).not.toBeVisible();
+		expect(above).not.toBeVisible();
 		unmount();
 		expect(disconnect).toHaveBeenCalledOnce();
 	});

@@ -12,7 +12,7 @@
 	flex-direction: column;
 	gap: 16px;
 	min-inline-size: 0;
-	padding: 20px 16px 16px;
+	padding: 16px;
 	background: var(--card);
 	border-radius: 20px;
 	box-shadow:
@@ -604,7 +604,24 @@
 	animation: lcd-on 0.2s linear;
 }
 .lcd.md {
+	/* Two colons save 1.2em over full digits; the cost's decimal saves 0.8em. */
+	--punctuation: 1.2;
+	display: grid;
+	flex: 1;
+	min-inline-size: 0;
+	container-type: inline-size;
 	font-size: 28px;
+}
+.cur + .lcd.md {
+	--punctuation: 0.8;
+}
+.lcd.md > span {
+	/* Round DSEG7's 0.816em advance plus tracking up so the last digit fits. */
+	font-size: min(
+		1em,
+		calc(100cqi / (var(--lcd-length) * 0.86 - var(--punctuation)))
+	);
+	letter-spacing: 0.04em;
 }
 .lcd.sm {
 	font-size: 19px;
