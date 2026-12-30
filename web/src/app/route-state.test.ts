@@ -1,7 +1,21 @@
 import { describe, expect, it } from "vitest";
 import { safeReturnTo, validateSearch } from "./route-state";
 
-describe("cloud-init URL navigation", () => {
+describe("protected links", () => {
+	it("only preserves a supported machine size from rental links", () => {
+		expect(safeReturnTo("/?gpus=8")).toBe("/?gpus=8");
+		expect(safeReturnTo("/teams?gpus=2")).toBe("/teams?gpus=2");
+		for (const url of [
+			"/?gpus=16",
+			"/?gpus=2&gpus=4",
+			"/teams?gpus=4&cloudInit=example",
+			"/?gpus=2&offer=example",
+			"/?gpus=4#ref=example",
+			"//outside.invalid/?gpus=1",
+		]) {
+			expect(safeReturnTo(url)).toBeUndefined();
+		}
+	});
 	it("drops legacy plaintext cloud-init parameters from protected links", () => {
 		expect(
 			safeReturnTo(

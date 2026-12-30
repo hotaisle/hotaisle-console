@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
 	isNotFound,
+	Navigate,
 	useLocation,
 	useRouter,
 	useRouterState,
@@ -26,6 +27,7 @@ import { applyStatusMotion, applyTheme, usePrefs } from "../lib/prefs";
 import { browserSessionExpired } from "../lib/session-lifetime";
 import { NotFound } from "./not-found";
 import { Redirect } from "./redirect";
+import type { ConsoleSearch } from "./route-state";
 import { safeReturnTo, viewPath } from "./route-state";
 
 const APITokens = lazy(() =>
@@ -96,10 +98,21 @@ function isTeamSection(
 ): value is "details" | "members" | "invite" {
 	return value === "details" || value === "members" || value === "invite";
 }
+function teamDestination(teams: Team[], gpus?: number) {
+	const saved = savedTeam();
+	const preferred = teams.find((team) => team.handle === saved) ?? teams[0];
+	const path = preferred
+		? viewPath(preferred.handle, gpus ? "order" : "home")
+		: "/teams";
+	return gpus ? `${path}?gpus=${gpus}` : path;
+}
+
 function AccountView({
+	search,
 	status,
 	onSessionEnded,
 }: {
+	search: ConsoleSearch;
 	status: Status;
 	onSessionEnded: () => void;
 }) {
@@ -125,7 +138,11 @@ function AccountView({
 	});
 	const { params } = location;
 	const router = useRouter();
-	const search = useSearch({ from: "__root__" });
+	const creating = location.pathname === "/teams/new";
+	const rentalSize =
+		location.pathname === "/" || location.pathname === "/teams" || creating
+			? search.gpus
+			: undefined;
 	const initiatingEpoch = currentSessionEpoch();
 	const initiatingEmail = account.data?.user.email;
 	const initiatingCreated = account.data?.user.created;
@@ -133,7 +150,8 @@ function AccountView({
 		(next: string) => {
 			const navigation = router.navigate({
 				params: { team: next },
-				to: "/teams/$team/machines",
+				search: rentalSize ? { gpus: rentalSize } : {},
+				to: rentalSize ? "/teams/$team/launch" : "/teams/$team/machines",
 			});
 			try {
 				localStorage.setItem(TEAM_KEY, next);
@@ -142,7 +160,7 @@ function AccountView({
 			}
 			return navigation;
 		},
-		[router]
+		[router, rentalSize]
 	);
 	const available = useCallback(
 		async (team: Team, openTeam = true) => {
@@ -191,9 +209,10 @@ function AccountView({
 		(team: Team) =>
 			available(
 				team,
-				!account.data?.teams.some((existing) => !existing.invitation)
+				rentalSize !== undefined ||
+					!account.data?.teams.some((existing) => !existing.invitation)
 			),
-		[available, account.data?.teams]
+		[available, account.data?.teams, rentalSize]
 	);
 	const retry = useCallback(async () => {
 		await account.refetch({ throwOnError: true });
@@ -255,7 +274,6 @@ function AccountView({
 			/>
 		);
 	}
-	const creating = location.pathname === "/teams/new";
 	if (
 		(location.pathname.startsWith("/sign-in") ||
 			location.pathname === "/unlock") &&
@@ -264,12 +282,7 @@ function AccountView({
 		return <Redirect href={search.returnTo} />;
 	}
 	if (!params.team && location.pathname !== "/teams" && !creating) {
-		const preferred =
-			teams.find((team) => team.handle === savedTeam()) ?? teams[0];
-		if (preferred) {
-			return <Redirect href={viewPath(preferred.handle, "home")} />;
-		}
-		return <Redirect href="/teams" />;
+		return <Redirect href={teamDestination(teams, rentalSize)} />;
 	}
 	const selected = creating
 		? undefined
@@ -283,6 +296,7 @@ function AccountView({
 				onCreated={created}
 				onRefresh={retry}
 				refreshError={account.error}
+				rentalSize={rentalSize}
 				requestedTeam={params.team}
 				teams={account.data.teams}
 			/>
@@ -318,6 +332,7 @@ export function App() {
 			),
 	});
 	const location = useLocation();
+	const search = useSearch({ from: "__root__" });
 	const [prefs] = usePrefs();
 	useEffect(() => applyTheme(prefs.theme), [prefs.theme]);
 	useEffect(() => applyStatusMotion(prefs.statusMotion), [prefs.statusMotion]);
@@ -372,12 +387,17 @@ export function App() {
 			location.pathname !== "/unlock" &&
 			!location.pathname.startsWith("/sign-in")
 		) {
-			const returnTo = safeReturnTo(location.href);
-			const entry = session.data.key_stored ? "/unlock" : "/sign-in";
-			const destination = returnTo
-				? `${entry}?returnTo=${encodeURIComponent(returnTo)}`
-				: entry;
-			return <Redirect href={destination} />;
+			const returnTo =
+				location.pathname === "/" && search.gpus
+					? `/?gpus=${search.gpus}`
+					: safeReturnTo(location.href);
+			return (
+				<Navigate
+					replace
+					search={{ returnTo }}
+					to={session.data.key_stored ? "/unlock" : "/sign-in"}
+				/>
+			);
 		}
 		return (
 			<>
@@ -398,7 +418,11 @@ export function App() {
 	}
 	return (
 		<Suspense fallback={<LoadingScreen />}>
-			<AccountView onSessionEnded={sessionExpired} status={session.data} />
+			<AccountView
+				onSessionEnded={sessionExpired}
+				search={search}
+				status={session.data}
+			/>
 		</Suspense>
 	);
 }

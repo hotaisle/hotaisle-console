@@ -150,6 +150,11 @@ network sign-out cleanup finishes; late cleanup cannot sign out a newly authenti
 Connection failures retain their retry screen rather than discarding the session. The local preview's
 **Session ended** scenario exercises the expired-session redirect without real credentials.
 
+Calculator links such as `/?gpus=4` open the launch form for the last selected team, or the
+first available membership. The count (1, 2, 4 or 8) survives sign-in, key unlock, team creation
+and invitation acceptance. The link selects neither a hardware class nor an image and does not
+start a rental.
+
 Launch choices retain a compact hardware-class fingerprint in the validated `offer` search parameter:
 `vm-` or `bm-` followed by a URL-safe SHA-256 digest (46 characters total). Full hardware specifications
 stay in availability data rather than being serialized into the address. Machine selection and navigation
