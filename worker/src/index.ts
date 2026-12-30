@@ -25,6 +25,7 @@ import { EVENT_PATH } from "../../shared/attribution";
 import { recordApproval, verifiedEvent, visitFrom } from "./attribution";
 import type { PeerAttribution } from "./client-peer";
 import { CLIENT_PEER_HEADER, clientPeerHeader } from "./client-peer";
+import { bootSelection, recordBoot } from "./cloud-init-counts";
 import { emailLoginFingerprint } from "./email-login-fingerprint";
 import { historyKey } from "./history-key";
 import type { Credential, Env, TokenPair } from "./hotaisle";
@@ -777,10 +778,14 @@ async function proxy(
 		headers.set(CLIENT_PEER_HEADER, peer);
 	}
 	let r: Response;
+	let boot: ReturnType<typeof bootSelection>;
 	try {
 		const body = read ? undefined : await readBody(req, MAX_API_BODY_BYTES);
 		if (body === null) {
 			return fail(413, "API request body is too large.");
+		}
+		if (env.ATTRIBUTION_QUEUE) {
+			boot = bootSelection(req.method, url.pathname, body);
 		}
 		r = await send(env, target, {
 			body,
@@ -794,6 +799,7 @@ async function proxy(
 	if (r.status >= 300 && r.status < 400) {
 		return fail(502, "Unexpected upstream redirect.");
 	}
+	const usage = recordBoot(env.ATTRIBUTION_QUEUE, boot, r);
 	const attribution = sendVerifiedEvent(
 		env,
 		req,
@@ -803,6 +809,7 @@ async function proxy(
 		sessionId
 	);
 	await deliverMeasurement(ctx, attribution);
+	await deliverMeasurement(ctx, usage);
 	const out = new Response(r.body, {
 		headers: {
 			"Cache-Control": "no-store",

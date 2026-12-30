@@ -43,6 +43,11 @@ async function responseFields(response: Response) {
 	} | null;
 }
 
+export async function hasAssignment(response: Response) {
+	const assignment = (await responseFields(response))?.deployment_id;
+	return typeof assignment === "string" && ASSIGNMENT_PATTERN.test(assignment);
+}
+
 export function visitFrom(req: Request) {
 	if (req.headers.get("Sec-GPC") === "1" || req.headers.get("DNT") === "1") {
 		return null;
