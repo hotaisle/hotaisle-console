@@ -2,15 +2,6 @@ const INVALID_CHECKOUT_LINK =
 	"Hot Aisle returned an invalid Stripe checkout link.";
 const PAYMENT_REDIRECT_PATH = /^\/r\/[A-Za-z0-9_-]+$/u;
 
-/** Reserve a tab during the user's click, before the API request consumes activation. */
-export function prepareCheckoutWindow() {
-	const tab = window.open("about:blank", "_blank");
-	if (tab) {
-		tab.opener = null;
-	}
-	return tab;
-}
-
 export function checkoutURL(value: unknown) {
 	if (typeof value !== "string") {
 		throw new Error(INVALID_CHECKOUT_LINK);

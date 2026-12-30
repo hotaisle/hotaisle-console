@@ -12,7 +12,8 @@ import type {
 	AutoRebillSettings,
 	AutoRebillStatus,
 } from "../../lib/auto-rebill";
-import { checkoutURL, prepareCheckoutWindow } from "./checkout-window";
+import { reserveTab } from "../../lib/reserve-tab";
+import { checkoutURL } from "./checkout-window";
 
 type SetupChange =
 	| { kind: "setup"; settings: AutoRebillSettings }
@@ -125,7 +126,7 @@ export function useAutoRebill(team: string): AutoRebillControls {
 	const launchSetup = useCallback(
 		async (request: SetupChange) => {
 			const epoch = currentSessionEpoch();
-			const tab = prepareCheckoutWindow();
+			const tab = reserveTab();
 			try {
 				const result = await change.mutateAsync(request);
 				if (epoch !== currentSessionEpoch()) {

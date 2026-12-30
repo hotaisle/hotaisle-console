@@ -15,11 +15,12 @@ import {
 	rebillValidation,
 } from "../../lib/auto-rebill";
 import { money } from "../../lib/format";
+import { reserveTab } from "../../lib/reserve-tab";
 import { AutoRebillCard, canConfigureInCheckout } from "./auto-rebill";
 import { AUTO_REBILL_WARNING } from "./auto-rebill-form";
 import type { TeamUsage } from "./autopay-usage";
 import { AutopayUsage } from "./autopay-usage";
-import { checkoutURL, prepareCheckoutWindow } from "./checkout-window";
+import { checkoutURL } from "./checkout-window";
 import { DollarField } from "./dollar-field";
 import type { PanelBack } from "./panel-page";
 import { PanelPage } from "./panel-page";
@@ -107,7 +108,7 @@ function CreditsContent({
 
 	const buyCredits = useCallback(
 		async (cents: number) => {
-			const tab = prepareCheckoutWindow();
+			const tab = reserveTab();
 			try {
 				const result = await checkout.mutateAsync(cents);
 				if (tab && !tab.closed) {
