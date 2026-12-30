@@ -17,14 +17,17 @@ offline. Development and preview do not check production versions.
 
 ## First-party rental attribution
 
-A tagged website visit can hand a random reference to the web console in a URL fragment.
-The console removes the fragment before routing. The latest handoff replaces the previous
-reference in first-party local storage. It has no time limit and can survive a browser restart.
-Sign-out clears it. A sign-in in another tab stops the locked tab from using the reference.
+The website can pass a random visit reference in a URL fragment. The console removes the
+fragment before routing. A tagged referral (`#ref=`) replaces any saved reference. An untagged
+website visit (`#via=`) only fills a missing reference and does not identify a campaign.
+Either reference stays in first-party local storage across browser restarts until sign-out,
+opt-out or site data removal. A sign-in in another tab stops the locked tab from using it.
 Global Privacy Control, Do Not Track, browser automation, denied analytics and unavailable
-storage disable measurement. Clearing site data removes the reference. The browser sends the reference only to this
-Worker for console milestones, a successful account read, and server or VM creation. Other API
-requests and direct SSH commands carry no reference.
+storage disable measurement. The browser sends the reference only to this Worker for sign-in,
+account, team creation and rental milestones. Direct SSH commands carry no reference.
+The console can retry a page-load or launch-form milestone once after a network error, timeout
+or server error, while the same visit is still eligible. It never retries a rental or payment
+to record a milestone.
 
 The Worker accepts the account step only after an authenticated upstream response. It replaces
 the email with a purpose-separated HMAC key before sending the event to the private attribution
@@ -149,6 +152,11 @@ explanation and the original destination preserved. Private queries are cancelle
 network sign-out cleanup finishes; late cleanup cannot sign out a newly authenticated session.
 Connection failures retain their retry screen rather than discarding the session. The local preview's
 **Session ended** scenario exercises the expired-session redirect without real credentials.
+
+Calculator links such as `/?gpus=4` open the launch form for the last selected team, or the
+first available membership. The count (1, 2, 4 or 8) survives sign-in, key unlock, team creation
+and invitation acceptance. The link selects neither a hardware class nor an image and does not
+start a rental.
 
 Launch choices retain a compact hardware-class fingerprint in the validated `offer` search parameter:
 `vm-` or `bm-` followed by a URL-safe SHA-256 digest (46 characters total). Full hardware specifications

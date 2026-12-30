@@ -9,9 +9,11 @@ import {
 } from "../../../shared/attribution";
 
 const STORAGE = "hotaisle-console:attribution-v1";
+type Step = "console_loaded" | "launch_started";
 let activeVisit: string | null = null;
 let locked = false;
-const sent = new Set<string>();
+// A new set invalidates pending sends, even if the same reference returns later.
+let sent = new Set<Step>();
 let sawSignedOut = false;
 
 function canMeasure() {
@@ -31,7 +33,7 @@ function canMeasure() {
 
 function selectVisit(visit: string | null) {
 	if (visit !== activeVisit) {
-		sent.clear();
+		sent = new Set<Step>();
 		sawSignedOut = false;
 		activeVisit = visit;
 	}
@@ -63,7 +65,12 @@ function migrateTabVisit() {
 	if (localStorage.getItem(STORAGE) !== null) {
 		return;
 	}
-	const data: unknown = JSON.parse(old);
+	let data: unknown;
+	try {
+		data = JSON.parse(old);
+	} catch {
+		return;
+	}
 	if (
 		data &&
 		typeof data === "object" &&
@@ -81,8 +88,10 @@ function migrateTabVisit() {
 
 export function captureAttribution() {
 	locked = false;
+	const fallback = location.hash.startsWith("#via=");
 	const handoff =
-		location.pathname === "/" && location.hash.startsWith("#ref=");
+		location.pathname === "/" &&
+		(fallback || location.hash.startsWith("#ref="));
 	const visit = location.hash.slice(5);
 	if (handoff) {
 		history.replaceState(
@@ -96,16 +105,18 @@ export function captureAttribution() {
 		return;
 	}
 	try {
-		if (!handoff) {
+		if (!handoff || fallback) {
 			migrateTabVisit();
-			return;
+			if (!handoff || currentVisit()) {
+				return;
+			}
 		}
 		clearAttribution();
 		if (VISIT_PATTERN.test(visit)) {
 			localStorage.setItem(STORAGE, visit);
 		}
 	} catch {
-		// Malformed legacy data and unavailable storage must not block the console.
+		// Unavailable storage must not block the console.
 	}
 }
 
@@ -160,23 +171,44 @@ export function visitHeaders(
 	};
 }
 
-export function recordStep(kind: "console_loaded" | "launch_started") {
+// Only page milestones are retryable. Never replay an account or rental request.
+async function sendStep(kind: Step, visit: string, batch?: Set<Step>) {
+	try {
+		const response = await fetch(EVENT_PATH, {
+			method: "POST",
+			credentials: "omit",
+			referrerPolicy: "no-referrer",
+			redirect: "error",
+			keepalive: true,
+			priority: "low",
+			headers: {
+				"X-Requested-With": "hotaisle-console",
+				[VISIT_HEADER]: visit,
+				"X-Hot-Aisle-Event": kind,
+			},
+		});
+		if (response.ok || (response.status < 500 && response.status !== 408)) {
+			return;
+		}
+	} catch {
+		// A dropped connection can also leave the response unknown.
+	}
+	if (batch) {
+		window.setTimeout(() => {
+			if (batch === sent && currentVisit() === visit) {
+				void sendStep(kind, visit);
+			}
+		}, 1000);
+	}
+}
+
+export function recordStep(kind: Step) {
 	const visit = currentVisit();
 	if (!visit || sent.has(kind)) {
 		return;
 	}
 	sent.add(kind);
-	void fetch(EVENT_PATH, {
-		method: "POST",
-		credentials: "omit",
-		referrerPolicy: "no-referrer",
-		keepalive: true,
-		headers: {
-			"X-Requested-With": "hotaisle-console",
-			[VISIT_HEADER]: visit,
-			"X-Hot-Aisle-Event": kind,
-		},
-	}).catch(() => undefined);
+	void sendStep(kind, visit, sent);
 }
 
 export function consoleReady(signedIn: boolean) {

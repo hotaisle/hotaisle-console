@@ -11,9 +11,14 @@ export interface ConsoleSearch {
 	pageSize?: number;
 	returnTo?: string;
 }
+const rentalLink = /^\/(?:teams)?\?gpus=[1248]$/u;
 export function safeReturnTo(value: unknown): string | undefined {
 	if (typeof value !== "string") {
 		return undefined;
+	}
+	// A public calculator link can carry a machine size, never an offer or setup data.
+	if (rentalLink.test(value)) {
+		return value;
 	}
 	if (
 		value === "/teams" ||
@@ -32,10 +37,13 @@ export function safeReturnTo(value: unknown): string | undefined {
 	return undefined;
 }
 export function validateSearch(search: Record<string, unknown>): ConsoleSearch {
-	const count = Number(search.gpus);
-	const { image } = search;
+	const { gpus, image } = search;
+	const count = typeof gpus === "string" ? Number(gpus) : gpus;
 	return {
-		gpus: [1, 2, 4, 8].includes(count) ? count : undefined,
+		gpus:
+			count === 1 || count === 2 || count === 4 || count === 8
+				? count
+				: undefined,
 		image:
 			image === "standard" || image === "vllm" || image === "custom"
 				? image

@@ -1093,6 +1093,105 @@ describe("console URLs", () => {
 		).toBeInTheDocument();
 		expect(screen.getByTestId("team")).toHaveTextContent("lab");
 	});
+	it.each([1, 2, 4, 8])(
+		"opens the launch form for %i GPUs without selecting an offer",
+		async (gpus) => {
+			const { router } = await open(`/?gpus=${gpus}`);
+			await screen.findByRole("heading", { name: "order" });
+			expect(router.state.location.pathname).toBe("/teams/lab/launch");
+			expect(router.state.location.search.gpus).toBe(gpus);
+			expect(router.state.location.search.offer).toBeUndefined();
+			expect(screen.getByTestId("order")).toHaveTextContent(`${gpus}:`);
+		}
+	);
+	it.each([false, true])(
+		"restores only the calculator size after sign-in (stored key: %s)",
+		async (keyStored) => {
+			const signedOut = {
+				email_login: true,
+				key_stored: keyStored,
+				passkeys: false,
+				signed_in: false,
+				version: "test",
+			};
+			vi.mocked(api.status).mockResolvedValue(signedOut);
+			const { router } = await open("/?gpus=4&image=custom&offer=example");
+			await screen.findByLabelText(
+				keyStored ? "Unlock passphrase" : "Email address"
+			);
+			expect(router.state.location.search.returnTo).toBe("/?gpus=4");
+			await act(() => {
+				testClient.setQueryData(STATUS_KEY, { ...signedOut, signed_in: true });
+			});
+			await screen.findByRole("heading", { name: "order" });
+			expect(router.state.location.href).toBe("/teams/lab/launch?gpus=4");
+		}
+	);
+	it("uses the saved membership for a calculator link", async () => {
+		vi.mocked(api.user).mockResolvedValue({
+			teams: [{ ...TEAM, handle: "other" }, TEAM],
+			user: USER,
+		});
+		localStorage.setItem("hotaisle-ui:team", "lab");
+		const { router } = await open("/?gpus=8");
+		await screen.findByRole("heading", { name: "order" });
+		expect(router.state.location.href).toBe("/teams/lab/launch?gpus=8");
+	});
+	it("carries only the requested size through first team creation", async () => {
+		vi.spyOn(api, "user").mockResolvedValue({ teams: [], user: USER });
+		vi.spyOn(api, "createTeam").mockResolvedValue(TEAM);
+		const { router } = await open("/?gpus=2&offer=example&image=custom");
+		const user = userEvent.setup();
+		await user.type(await screen.findByLabelText("Team name"), "Lab");
+		expect(router.state.location.pathname).toBe("/teams");
+		expect(router.state.location.search.gpus).toBe(2);
+		await user.type(screen.getByLabelText("Team handle"), "lab");
+		await user.click(screen.getByRole("button", { name: "Create team" }));
+		await screen.findByRole("heading", { name: "order" });
+		expect(router.state.location.pathname).toBe("/teams/lab/launch");
+		expect(router.state.location.search.gpus).toBe(2);
+		expect(router.state.location.search.offer).toBeUndefined();
+		expect(router.state.location.search.image).toBeUndefined();
+	});
+	it("keeps the size when backing out of team creation to accept an invitation", async () => {
+		vi.mocked(api.user).mockResolvedValue({
+			teams: [{ ...TEAM, invitation: true }],
+			user: USER,
+		});
+		vi.spyOn(api, "acceptTeamInvitation").mockResolvedValue(TEAM);
+		const { router } = await open("/?gpus=4");
+		const user = userEvent.setup();
+		await user.click(
+			await screen.findByRole("link", { name: "Create a team" })
+		);
+		await screen.findByLabelText("Team name");
+		expect(router.state.location.href).toBe("/teams/new?gpus=4");
+		await user.click(
+			screen.getByRole("link", { name: "Back to your teams and invitations" })
+		);
+		await user.click(
+			await screen.findByRole("button", { name: "Accept invitation to Lab" })
+		);
+		await screen.findByRole("heading", { name: "order" });
+		expect(router.state.location.href).toBe("/teams/lab/launch?gpus=4");
+	});
+	it("opens a chosen membership with the pending size", async () => {
+		const { router } = await open("/teams?gpus=2");
+		const user = userEvent.setup();
+		await user.click(
+			await screen.findByRole("link", { name: "Open team Lab" })
+		);
+		await screen.findByRole("heading", { name: "order" });
+		expect(router.state.location.href).toBe("/teams/lab/launch?gpus=2");
+	});
+	it.each(["3", "true", "[2]", "2&gpus=4"])(
+		"keeps the ordinary landing page for an invalid calculator size: %s",
+		async (size) => {
+			const { router } = await open(`/?gpus=${size}`);
+			await screen.findByTestId("team");
+			expect(router.state.location.pathname).toBe("/teams/lab/machines");
+		}
+	);
 	it("restores machine focus and launch choices from a deep link", async () => {
 		await open("/teams/lab/machines/vm-42?gpus=4&image=vllm");
 		expect(await screen.findByTestId("machine")).toHaveTextContent("vm-42");

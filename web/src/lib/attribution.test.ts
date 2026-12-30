@@ -3,6 +3,8 @@ import {
 	captureAttribution,
 	clearAttribution,
 	consoleReady,
+	lockTabAttribution,
+	recordStep,
 	visitHeaders,
 } from "./attribution";
 
@@ -51,6 +53,135 @@ test("removes the handoff fragment, limits propagation to account and create req
 	});
 	clearAttribution();
 	expect(visitHeaders("GET", "/api/user/")).toEqual({});
+});
+
+test("a website-only activation never overwrites a previous tagged handoff", () => {
+	const target = {
+		hostname: "console.hotaisle.app",
+		pathname: "/",
+		search: "?gpus=2",
+		hash: `#via=${visit}`,
+	};
+	vi.stubGlobal("location", target);
+	const replace = vi.spyOn(history, "replaceState").mockImplementation(() => {
+		target.hash = "";
+	});
+	sessionStorage.setItem(storageKey, "invalid");
+	captureAttribution();
+	expect(replace).toHaveBeenCalledWith(history.state, "", "/?gpus=2");
+	expect(localStorage.getItem(storageKey)).toBe(visit);
+	sessionStorage.clear();
+	captureAttribution();
+	expect(visitHeaders("GET", "/api/user/")).toEqual({
+		"X-Hot-Aisle-Visit": visit,
+	});
+	const tagged = "c".repeat(32);
+	target.hash = `#ref=${tagged}`;
+	captureAttribution();
+	target.hash = `#via=${visit}`;
+	captureAttribution();
+	expect(localStorage.getItem(storageKey)).toBe(tagged);
+	expect(target.hash).toBe("");
+	localStorage.setItem("hotaisle:analytics", "denied");
+	target.hash = `#via=${visit}`;
+	captureAttribution();
+	expect(localStorage.getItem(storageKey)).toBeNull();
+	expect(target.hash).toBe("");
+});
+
+test.each([
+	{ scenario: "network", retry: true },
+	{ scenario: "timeout", status: 408, retry: true },
+	{ scenario: "unavailable", status: 503, retry: true },
+	{ scenario: "denied", status: 503, retry: false },
+	{ scenario: "lock", status: 503, retry: false },
+	{ scenario: "new visit", status: 503, retry: false },
+	{ scenario: "rate limit", status: 429, retry: false },
+	{ scenario: "invalid", status: 400, retry: false },
+	{ scenario: "cleared", status: 503, retry: false },
+])(
+	"retries a transient page milestone once while the same visit is eligible: $scenario",
+	async ({ scenario, status, retry }) => {
+		vi.useFakeTimers();
+		try {
+			vi.stubGlobal("location", {
+				hostname: "console.hotaisle.app",
+				pathname: "/",
+				hash: "",
+			});
+			captureAttribution();
+			localStorage.setItem(storageKey, visit);
+			const send = vi.fn();
+			if (status === undefined) {
+				send.mockRejectedValue(new Error("offline"));
+			} else {
+				send.mockResolvedValue(new Response(null, { status }));
+			}
+			vi.stubGlobal("fetch", send);
+			consoleReady(false);
+			consoleReady(false);
+			await vi.advanceTimersByTimeAsync(0);
+			expect(send).toHaveBeenCalledTimes(1);
+			if (scenario === "denied") {
+				localStorage.setItem("hotaisle:analytics", "denied");
+			}
+			if (scenario === "new visit") {
+				localStorage.setItem(storageKey, "b".repeat(32));
+			}
+			if (scenario === "lock") {
+				lockTabAttribution();
+			}
+			if (scenario === "cleared") {
+				clearAttribution();
+				localStorage.setItem(storageKey, visit);
+			}
+			await vi.advanceTimersByTimeAsync(5000);
+			if (retry) {
+				consoleReady(false);
+			}
+			expect(send).toHaveBeenCalledTimes(retry ? 2 : 1);
+			expect(send.mock.calls[1]).toEqual(
+				retry ? send.mock.calls[0] : undefined
+			);
+		} finally {
+			vi.useRealTimers();
+		}
+	}
+);
+
+test("retries a launch milestone independently of a successful console load", async () => {
+	vi.useFakeTimers();
+	try {
+		vi.stubGlobal("location", {
+			hostname: "console.hotaisle.app",
+			pathname: "/",
+			hash: "",
+		});
+		captureAttribution();
+		localStorage.setItem(storageKey, visit);
+		const send = vi
+			.fn()
+			.mockResolvedValueOnce(new Response(null, { status: 204 }))
+			.mockResolvedValueOnce(new Response(null, { status: 503 }))
+			.mockResolvedValue(new Response(null, { status: 204 }));
+		vi.stubGlobal("fetch", send);
+		consoleReady(true);
+		recordStep("launch_started");
+		await vi.advanceTimersByTimeAsync(1000);
+		recordStep("launch_started");
+		expect(send).toHaveBeenCalledTimes(3);
+		expect(send).toHaveBeenLastCalledWith(
+			"/api/attribution",
+			expect.objectContaining({
+				headers: expect.objectContaining({
+					"X-Hot-Aisle-Event": "launch_started",
+					"X-Hot-Aisle-Visit": visit,
+				}),
+			})
+		);
+	} finally {
+		vi.useRealTimers();
+	}
 });
 
 test("honors the local analytics denial before storing a handoff", () => {

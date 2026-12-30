@@ -17,11 +17,13 @@ export function TeamChoice({
 	onCreated,
 	onRefresh,
 	refreshError,
+	rentalSize,
 	requestedTeam,
 }: {
 	teams: Team[];
 	email: string;
 	creating?: boolean;
+	rentalSize?: number;
 	onAvailable: (team: Team) => Promise<void>;
 	onCreated: (team: Team) => Promise<void>;
 	onRefresh: () => Promise<void>;
@@ -34,6 +36,7 @@ export function TeamChoice({
 	const invitations = teams.filter((team) => team.invitation);
 	const showCreate = creating || teams.length === 0;
 	const onboarding = showCreate && memberships.length === 0;
+	const rentalSearch = rentalSize ? { gpus: rentalSize } : {};
 	return (
 		<AccessShell section={onboarding ? "setup" : "teams"}>
 			{showCreate && !onboarding ? (
@@ -73,7 +76,11 @@ export function TeamChoice({
 				<CreateTeamForm onCreated={onCreated} />
 			) : (
 				<div className="team-sections">
-					<Link className="btn primary team-create-link" to="/teams/new">
+					<Link
+						className="btn primary team-create-link"
+						search={rentalSearch}
+						to="/teams/new"
+					>
 						Create a team
 					</Link>
 					{memberships.length > 0 ? (
@@ -113,7 +120,12 @@ export function TeamChoice({
 												aria-label={`Open team ${team.name}`}
 												className="btn"
 												params={{ team: team.handle }}
-												to="/teams/$team/machines"
+												search={rentalSearch}
+												to={
+													rentalSize
+														? "/teams/$team/launch"
+														: "/teams/$team/machines"
+												}
 											>
 												Open team <span aria-hidden="true">→</span>
 											</Link>
@@ -140,7 +152,7 @@ export function TeamChoice({
 				</div>
 			)}
 			{showCreate && teams.length > 0 ? (
-				<Link className="btn-text team-back" to="/teams">
+				<Link className="btn-text team-back" search={rentalSearch} to="/teams">
 					Back to your teams and invitations
 				</Link>
 			) : null}
