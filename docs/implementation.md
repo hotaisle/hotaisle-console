@@ -432,6 +432,10 @@ Ending a virtual machine releases it with `DELETE` and deletes its data. VM acti
 state, start, graceful reboot, hard reset, rebuild, and delete. VM serial console access remains in the TUI.
 Bare-metal actions include power state, a one-time console link, power on, graceful/forced shutdown,
 warm/cold reboot, AC reset, reinstall, support access, and release. Shutdown does not stop billing.
+Opening Server Operations does not request a console session. **Console** opens a fresh one-time link
+in a new tab. If the browser blocks the tab, the menu shows the link instead. **Copy URL** copies
+the displayed link or requests one without opening a tab. Closing the menu clears the displayed link,
+not the clipboard. Treat this URL like a password.
 Owners and operators can enable or disable support staff SSH access through Server Operations. The action follows the
 API's `support_access_enabled` state; missing state disables the control rather than assuming access is off.
 Failed changes show an error notice without changing the reported setting. Support access controls are
