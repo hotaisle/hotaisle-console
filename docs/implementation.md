@@ -17,14 +17,17 @@ offline. Development and preview do not check production versions.
 
 ## First-party rental attribution
 
-A tagged website visit can hand a random reference to the web console in a URL fragment.
-The console removes the fragment before routing. The latest handoff replaces the previous
-reference in first-party local storage. It has no time limit and can survive a browser restart.
-Sign-out clears it. A sign-in in another tab stops the locked tab from using the reference.
+The website can pass a random visit reference in a URL fragment. The console removes the
+fragment before routing. A tagged referral (`#ref=`) replaces any saved reference. An untagged
+website visit (`#via=`) only fills a missing reference and does not identify a campaign.
+Either reference stays in first-party local storage across browser restarts until sign-out,
+opt-out or site data removal. A sign-in in another tab stops the locked tab from using it.
 Global Privacy Control, Do Not Track, browser automation, denied analytics and unavailable
-storage disable measurement. Clearing site data removes the reference. The browser sends the reference only to this
-Worker for console milestones, a successful account read, and server or VM creation. Other API
-requests and direct SSH commands carry no reference.
+storage disable measurement. The browser sends the reference only to this Worker for sign-in,
+account, team creation and rental milestones. Direct SSH commands carry no reference.
+The console can retry a page-load or launch-form milestone once after a network error, timeout
+or server error, while the same visit is still eligible. It never retries a rental or payment
+to record a milestone.
 
 The Worker accepts the account step only after an authenticated upstream response. It replaces
 the email with a purpose-separated HMAC key before sending the event to the private attribution
