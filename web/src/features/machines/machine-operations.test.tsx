@@ -6,7 +6,7 @@ import {
 	within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { TEST_NOW } from "../../../../test/clock";
 import { mockNativeDialogs } from "../../../test/native-dialog";
 import { renderWithQuery } from "../../../test/render";
@@ -16,14 +16,8 @@ import { Trip } from "./trip";
 import type { TripProps } from "./use-trip";
 
 mockNativeDialogs();
-beforeEach(() => {
-	vi.spyOn(api, "bareMetalConsole").mockRejectedValue(
-		new Error("Console unavailable")
-	);
-});
 afterEach(() => vi.useRealTimers());
 const VM_UNSUPPORTED = /console|shutdown|get VM state|support access/iu;
-const CONSOLE_LINK = /Console ↗/u;
 function props(metal = false): TripProps {
 	return {
 		expanded: true,
@@ -66,6 +60,14 @@ function open(input = props()) {
 	return screen.getByRole("dialog", {
 		name: input.vm.metal ? "Server operations" : "VM operations",
 	});
+}
+function pendingConsole() {
+	let resolve: (session: { url: string }) => void;
+	const pending = new Promise<{ url: string }>((release) => {
+		resolve = release;
+	});
+	const request = vi.spyOn(api, "bareMetalConsole").mockReturnValue(pending);
+	return { finish: (url: string) => resolve({ url }), request };
 }
 describe("machine operations", () => {
 	it.each([false, true])(
@@ -366,26 +368,98 @@ describe("machine operations", () => {
 		expect(inspect).toHaveBeenCalledWith("lab", "fixture-id");
 		expect(power).not.toHaveBeenCalled();
 	});
-	it("replaces the disabled Console row with a one-time link kept out of storage", async () => {
-		vi.spyOn(api, "bareMetalConsole").mockResolvedValue({
-			url: "https://console.example.invalid/session",
+	it("copies a console URL without opening a tab and discards it on dismissal", async () => {
+		const user = userEvent.setup();
+		const url = "https://console.example.invalid/one-time";
+		const request = vi
+			.spyOn(api, "bareMetalConsole")
+			.mockResolvedValue({ url });
+		const openTab = vi.spyOn(window, "open").mockReturnValue(null);
+		const write = vi
+			.spyOn(navigator.clipboard, "writeText")
+			.mockRejectedValueOnce(new Error("Permission denied"))
+			.mockResolvedValue();
+		const popup = open(props(true));
+		const copy = within(popup).getByRole("button", { name: "Copy URL" });
+		expect(request).not.toHaveBeenCalled();
+		await user.click(copy);
+		expect(await screen.findByRole("alert")).toHaveTextContent("Copy failed");
+		expect(within(popup).getByDisplayValue(url)).toBeVisible();
+		expect(copy).toHaveAccessibleName("Copy URL");
+		await user.click(copy);
+		expect(
+			await within(popup).findByRole("button", { name: "Copied" })
+		).toBeVisible();
+		expect(write).toHaveBeenNthCalledWith(1, url);
+		expect(write).toHaveBeenNthCalledWith(2, url);
+		expect(openTab).not.toHaveBeenCalled();
+		fireEvent.keyDown(popup, { key: "Escape" });
+		await user.click(screen.getByRole("button", { name: "Server Operations" }));
+		expect(screen.queryByDisplayValue(url)).not.toBeInTheDocument();
+		expect(request).toHaveBeenCalledExactlyOnceWith("lab", "fixture-id");
+	});
+	it("does not copy a pending console URL after the menu closes", async () => {
+		vi.useFakeTimers();
+		userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+		const write = vi
+			.spyOn(navigator.clipboard, "writeText")
+			.mockResolvedValue();
+		const { finish } = pendingConsole();
+		const popup = open(props(true));
+		await act(async () => {
+			fireEvent.click(within(popup).getByRole("button", { name: "Copy URL" }));
+			await vi.advanceTimersByTimeAsync(0);
 		});
+		expect(
+			within(popup).getByRole("button", { name: "Console" })
+		).toBeDisabled();
+		fireEvent.keyDown(popup, { key: "Escape" });
+		await act(async () => {
+			finish("https://console.example.invalid/one-time");
+			await vi.advanceTimersByTimeAsync(0);
+		});
+		expect(write).not.toHaveBeenCalled();
+	});
+	it("opens a new tab only when Console is selected in Server Operations", async () => {
+		vi.useFakeTimers();
+		const url = "https://console.example.invalid/session";
+		const { finish, request } = pendingConsole();
+		const tab = {
+			close: vi.fn(),
+			closed: false,
+			location: { replace: vi.fn() },
+			opener: window,
+		};
+		const openTab = vi
+			.spyOn(window, "open")
+			.mockReturnValue(tab as unknown as Window);
 		const saved = localStorage.length;
-		const dialog = within(open(props(true)));
-		const pending = dialog.getByRole("button", { busy: true, name: "Console" });
-		expect(pending).toBeDisabled();
-		expect(pending).toHaveAccessibleDescription("Loading console link…");
-		expect(dialog.queryByRole("link", { name: CONSOLE_LINK })).toBeNull();
-		const link = await dialog.findByRole("link", { name: CONSOLE_LINK });
-		expect(pending).not.toBeInTheDocument();
-		expect(link).toHaveAttribute(
-			"href",
-			"https://console.example.invalid/session"
-		);
-		expect(link).toHaveAttribute("target", "_blank");
-		expect(link).toHaveAttribute("rel", "noopener noreferrer");
+		const popup = open(props(true));
+		fireEvent.keyDown(popup, { key: "Escape" });
+		expect(popup).not.toBeInTheDocument();
+		fireEvent.click(screen.getByRole("button", { name: "Server Operations" }));
+		const button = screen.getByRole("button", { name: "Console" });
+		expect(button).toBeEnabled();
+		expect(request).not.toHaveBeenCalled();
+		expect(openTab).not.toHaveBeenCalled();
+
+		await act(async () => {
+			fireEvent.click(button);
+			await vi.advanceTimersByTimeAsync(0);
+		});
+		expect(openTab).toHaveBeenCalledExactlyOnceWith("about:blank", "_blank");
+		expect(tab.opener).toBeNull();
+		expect(button).toBeDisabled();
+		expect(screen.getByRole("button", { name: "Copy URL" })).toBeDisabled();
+		expect(tab.location.replace).not.toHaveBeenCalled();
+		fireEvent.click(button);
+		await act(async () => {
+			finish(url);
+			await vi.advanceTimersByTimeAsync(0);
+		});
+		expect(request).toHaveBeenCalledExactlyOnceWith("lab", "fixture-id");
+		expect(tab.location.replace).toHaveBeenCalledExactlyOnceWith(url);
 		expect(localStorage.length).toBe(saved);
-		fireEvent.click(link);
 		expect(
 			screen.queryByRole("dialog", { name: "Server operations" })
 		).not.toBeInTheDocument();

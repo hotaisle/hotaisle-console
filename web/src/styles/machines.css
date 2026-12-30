@@ -115,7 +115,8 @@
 		animation-duration: 6s;
 	}
 }
-.operation:last-child {
+.operation:last-child,
+.console-operation .operation {
 	border-block-end: 0;
 }
 .action-error {
@@ -522,7 +523,8 @@
 .known-hosts > span {
 	justify-self: end;
 }
-.known-hosts .copy {
+.known-hosts .copy,
+.console-operation .copy {
 	--button-font-size: 0.75rem;
 	--button-padding-inline: 0.625rem;
 	min-block-size: 30px;
@@ -530,7 +532,8 @@
 	border-radius: 7px;
 }
 @media (pointer: coarse) {
-	.known-hosts .copy {
+	.known-hosts .copy,
+	.console-operation .copy {
 		min-block-size: 44px;
 	}
 }
@@ -854,6 +857,36 @@
 }
 .operation:hover:not(:disabled) {
 	background: var(--card-2);
+}
+.console-operation {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	gap: 8px;
+	align-items: center;
+	padding-inline-end: 10px;
+	border-block-end: 1px solid var(--line);
+}
+.console-url {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	grid-column: 1 / -1;
+	gap: 6px;
+	padding: 0 0 10px 10px;
+	font-size: 0.75rem;
+	color: var(--ink-2);
+}
+.console-url textarea {
+	width: 100%;
+	max-width: 100%;
+	padding: 8px;
+	font: inherit;
+	font-family: var(--mono);
+	line-height: 1.5;
+	color: var(--ink);
+	overflow-wrap: anywhere;
+	background: var(--card-2);
+	border: 1px solid var(--line);
+	border-radius: 6px;
 }
 .action-popover > p,
 .action-popover > .stack {

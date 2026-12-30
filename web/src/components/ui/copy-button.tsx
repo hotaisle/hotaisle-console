@@ -4,6 +4,23 @@ import { sound } from "../../lib/sound";
 import { FormError } from "../forms/form-error";
 import { ButtonLabels } from "./button-labels";
 
+export function useCopy() {
+	const copy = useMutation({
+		gcTime: 0,
+		mutationFn: (text: string) => navigator.clipboard.writeText(text),
+		networkMode: "always",
+		onSuccess: () => sound.tick(),
+	});
+	useEffect(() => {
+		if (!copy.isSuccess) {
+			return;
+		}
+		const timer = window.setTimeout(copy.reset, 2000);
+		return () => window.clearTimeout(timer);
+	}, [copy.isSuccess, copy.reset]);
+	return copy;
+}
+
 export function CopyButton({
 	text,
 	label = "Copy",
@@ -15,18 +32,8 @@ export function CopyButton({
 	className?: string;
 	showText?: boolean;
 }) {
-	const copy = useMutation({
-		mutationFn: () => navigator.clipboard.writeText(text),
-		onSuccess: () => sound.tick(),
-	});
-	const click = useCallback(() => copy.mutate(), [copy.mutate]);
-	useEffect(() => {
-		if (!copy.isSuccess) {
-			return;
-		}
-		const timer = window.setTimeout(copy.reset, 2000);
-		return () => window.clearTimeout(timer);
-	}, [copy.isSuccess, copy.reset]);
+	const copy = useCopy();
+	const click = useCallback(() => copy.mutate(text), [copy.mutate, text]);
 	return (
 		<span className={showText ? "cmd" : undefined}>
 			{!!showText && (
